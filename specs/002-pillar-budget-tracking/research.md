@@ -21,35 +21,36 @@
 
 ## Decision: Keep the four budget pillars fixed in application constants
 
-**Rationale**: The specification fixes four pillars for this feature: necessary expenses, investments, savings, and leisure. Defining the pillar catalog in `src/config/constants.ts` gives forms, category selectors, and summary rollups one typed source of truth with Spanish labels and English slugs. This follows the clean-boundary rule for constants and avoids storing global reference data in user-owned tables.
+**Rationale**: The implementation fixes four pillars for this feature: necessary expenses, investments, savings, and leisure. Defining the pillar catalog in `src/config/constants.ts` gives forms, category selectors, and summary rollups one typed source of truth with Spanish labels and English slugs. This follows the clean-boundary rule for constants and avoids storing a separate user-owned pillar table.
 
 **Alternatives considered**:
 
 - Create a `budget_pillars` database table. Rejected because pillars are global, fixed, and not user-owned in this feature.
 - Hardcode pillar labels inside components. Rejected because it risks drift and violates the boundary guideline for domain constants.
 
-## Decision: Store the default category catalog as typed constants with canonical slugs, Spanish names, pillar assignment, and color
+## Decision: Store budget categories in a database-backed catalog and reference them from expenses with `category_id`
 
-**Rationale**: The category catalog is global and consistent for all users. Constants are sufficient for a fixed default list and allow compile-time use in forms, validation, and summaries. Each category has a canonical slug that prevents duplicate choices caused by display-name changes or language differences, while Spanish names satisfy localization requirements.
-
-**Alternatives considered**:
-
-- Store default categories in a database table. Rejected for the initial design because the catalog is fixed, not user-editable, and better maintained as versioned code/configuration.
-- Continue using the existing `EXPENSE_CATEGORIES` string array only. Rejected because strings do not encode pillar assignment, color, or stable slugs.
-
-## Decision: Preserve `expenses.category` and add canonical `category_slug` support for default-catalog expenses
-
-**Rationale**: Existing historical expenses store category as free text. The feature explicitly requires preserving older and outside-catalog values. Adding an optional `category_slug` column enables reliable default catalog grouping for new and migrated expenses while leaving original category text visible and editable. Existing expenses that map to a default category can be backfilled or mapped at read time; unmapped expenses remain visible and are marked as outside the default catalog.
+**Rationale**: The implemented model uses a `budget_categories` table for global/default categories and future user-owned custom categories. Expenses reference categories through `expenses.category_id`, which avoids fragile text matching, supports relational joins for Spanish labels and pillar metadata, and keeps category selection stable even if display names change.
 
 **Alternatives considered**:
 
-- Replace `expenses.category` with a required foreign key/slug. Rejected because it risks losing or invalidating historical custom categories.
-- Use only text matching against `expenses.category`. Rejected because it is fragile across old Spanish labels, renamed categories, accents, and aliases.
-- Create user-specific custom category tables. Rejected as out of scope; the specification only requires preserving outside-catalog values, not full custom category management.
+- Keep only typed constants and submit category slugs from forms. Rejected by the final implementation because a database relation is more reliable for expense history and future custom categories.
+- Continue using only the existing `EXPENSE_CATEGORIES` string array. Rejected because strings do not encode pillar assignment, color, ownership, or stable row identity.
+- Store only free-text category labels on expenses. Rejected because rollups by pillar would rely on brittle text matching.
+
+## Decision: Preserve legacy `expenses.category` text temporarily and migrate legacy rows through a dedicated category migration flow
+
+**Rationale**: Existing historical expenses may have old free-text categories and no category ID. The implementation keeps legacy text available for migration previews and exposes a category migration page/API where users can review old categories, accept suggested matches, or choose a category manually. After migration, normal expense APIs and summaries operate on `category_id` joins.
+
+**Alternatives considered**:
+
+- Automatically assign every legacy expense during migration. Rejected because some old categories may need user judgment.
+- Keep outside-catalog expenses in normal summaries forever. Rejected by the implemented model because budget summaries are category-relation based.
+- Drop legacy text immediately. Rejected because it would risk losing historical user context before migration.
 
 ## Decision: Extend budget summary response with pillar rollups while retaining total income/expenses/balance and category warning compatibility
 
-**Rationale**: Existing UI and contracts already use `GET /api/budget/summary` for monthly totals and category warnings. Extending the response with `allocation`, `pillars`, and richer category metadata avoids a separate client round trip for summary display and preserves current fields for compatibility. Server-side rollups can fetch monthly income, monthly expenses, limits, and persistent allocation in parallel.
+**Rationale**: Existing UI and contracts already use `GET /api/budget/summary` for monthly totals and category warnings. Extending the response with `allocation`, `pillars`, and richer category metadata avoids a separate client round trip for summary display and preserves current fields for compatibility. Server-side rollups fetch monthly income, monthly expenses, limits, and persistent allocation in parallel.
 
 **Alternatives considered**:
 
@@ -58,16 +59,16 @@
 
 ## Decision: Return unavailable monetary targets as `null`, not zero, when allocation or income is missing
 
-**Rationale**: A zero target implies the user intended to allocate no money. The specification distinguishes between missing income and missing allocation. Returning `null` for `target_amount`, `remaining_amount`, and `target_usage_percentage` when target calculation is unavailable lets the UI show Spanish prompts like “Registra ingresos” or “Crea una asignación” without misleading calculations. Spending totals still display normally.
+**Rationale**: A zero target implies the user intended to allocate no money. Returning `null` for `target_amount`, `remaining_amount`, and `target_usage_percentage` when target calculation is unavailable lets the UI show Spanish prompts like “Registra ingresos” or “Crea una asignación” without misleading calculations. Spending totals still display normally.
 
 **Alternatives considered**:
 
 - Return `0` for missing targets. Rejected because it makes all spending appear over budget when no income or allocation exists.
 - Hide pillars entirely until allocation exists. Rejected because users should still see spending grouped by pillar and be prompted to create an allocation.
 
-## Decision: Validate allocation totals with decimal-safe precision in shared Yup and API/database checks
+## Decision: Validate allocation totals with decimal-safe precision in shared Yup and database checks
 
-**Rationale**: Users may enter decimals, and visually rounded values can be confusing. The implementation should normalize to a defined precision, such as two decimal places, and require the normalized sum to equal exactly 100. Shared Yup validation gives immediate Spanish feedback in the Formik form, while API/database validation prevents invalid writes.
+**Rationale**: Users may enter decimals, and visually rounded values can be confusing. The implementation normalizes values to cents-of-percent precision and requires the normalized sum to equal exactly 100. Shared Yup validation gives immediate Spanish feedback in the Formik form, while API/database validation prevents invalid writes.
 
 **Alternatives considered**:
 
@@ -76,7 +77,7 @@
 
 ## Decision: Keep client interactions in leaf Client Components using Formik and Axios
 
-**Rationale**: The constitution and project conventions require Client Components to use the configured Axios instance and forms to use Formik plus shared Yup schemas. The allocation editor and expense category picker should be leaf Client Components receiving SSR initial data from budget pages.
+**Rationale**: The constitution and project conventions require Client Components to use the configured Axios instance and forms to use Formik plus shared Yup schemas. The allocation editor, expense category picker, and category migration flow are leaf Client Components receiving SSR initial data where applicable.
 
 **Alternatives considered**:
 

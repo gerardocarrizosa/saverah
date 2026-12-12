@@ -8,7 +8,6 @@ import {
 } from "@/lib/api/budget";
 import { redirect } from "next/navigation";
 import { BudgetHero } from "@/components/budget/BudgetHero";
-import { CategoryGrid } from "@/components/budget/CategoryGrid";
 import { PillarAllocationSettingsButton } from "@/components/budget/PillarAllocationSettingsButton";
 import { PillarSummary } from "@/components/budget/PillarSummary";
 import { QuickLogPanel } from "@/components/budget/QuickLogPanel";

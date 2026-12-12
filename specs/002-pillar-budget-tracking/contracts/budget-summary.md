@@ -6,7 +6,7 @@ All endpoints require an authenticated Supabase session cookie. Client calls mus
 
 ## GET `/api/budget/summary`
 
-Returns income, expenses, balance, saved pillar allocation, pillar target comparisons, category breakdowns, and existing category warning states for the selected month.
+Returns income, expenses, balance, saved pillar allocation, pillar target comparisons, category breakdowns, and existing category warning states for the selected month. Expense rollups use joined `budget_categories` rows through `expenses.category_id`.
 
 ### Query Parameters
 
@@ -46,28 +46,30 @@ Status: `200`
         "status": "warning",
         "categories": [
           {
+            "category_id": "8d4c0ef6-ecad-4c69-8156-a7ce3252d5a3",
             "category": "Supermercado",
-            "category_slug": "groceries",
             "pillar": "necessary",
             "spanish_name": "Supermercado",
+            "english_name": "Groceries",
+            "color": "#2dd4bf",
             "spent": 8200,
             "limit": null,
             "percentage": null,
             "status": "ok",
-            "is_default": true,
-            "is_outside_catalog": false
+            "is_default": true
           },
           {
+            "category_id": "25f9c6ec-3831-4438-a571-2a9bb8fc2e8f",
             "category": "Vivienda",
-            "category_slug": "housing",
             "pillar": "necessary",
             "spanish_name": "Vivienda",
+            "english_name": "Housing",
+            "color": "#0f766e",
             "spent": 14200,
             "limit": null,
             "percentage": null,
             "status": "ok",
-            "is_default": true,
-            "is_outside_catalog": false
+            "is_default": true
           }
         ]
       },
@@ -107,24 +109,17 @@ Status: `200`
     ],
     "categories": [
       {
+        "category_id": "8d4c0ef6-ecad-4c69-8156-a7ce3252d5a3",
         "category": "Supermercado",
-        "category_slug": "groceries",
         "pillar": "necessary",
         "spanish_name": "Supermercado",
+        "english_name": "Groceries",
+        "color": "#2dd4bf",
         "spent": 8200,
         "limit": null,
         "percentage": null,
         "status": "ok",
-        "is_default": true,
-        "is_outside_catalog": false
-      }
-    ],
-    "outside_catalog_categories": [
-      {
-        "category": "Categoría antigua",
-        "spent": 500,
-        "is_outside_catalog": true,
-        "message": "Esta categoría está fuera del catálogo predeterminado."
+        "is_default": true
       }
     ]
   }
@@ -159,7 +154,7 @@ If allocation exists but monthly income totals `0`:
 
 ### Existing Category Warning Rules
 
-Category `status` remains based on `budget_limits`:
+Category `status` remains based on `budget_limits` matched by the Spanish category name:
 
 - `ok`: no limit exists, or monthly spent is below 80% of limit.
 - `warning`: monthly spent is greater than or equal to 80% and below 100% of limit.

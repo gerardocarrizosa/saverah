@@ -2,7 +2,7 @@
 
 ## Overview
 
-This feature extends the existing budget domain with one persisted user-owned entity for pillar allocations and one global default catalog represented in code. Existing `income`, `expenses`, and `budget_limits` remain the source for monthly income, spending, and category warning data.
+This feature extends the existing budget domain with one persisted user-owned entity for pillar allocations and a database-backed category catalog. Existing `income`, `expenses`, and `budget_limits` remain the source for monthly income, spending, and category warning data. Expenses now use `category_id` to join to `budget_categories`; legacy free-text `expenses.category` values are retained temporarily for migration and review.
 
 ## Entity: Pillar Allocation
 
@@ -10,7 +10,7 @@ The user's saved budget percentage plan. It persists across all months until the
 
 ### Persistence
 
-Suggested table: `budget_pillar_allocations`
+Table: `budget_pillar_allocations`
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ Suggested table: `budget_pillar_allocations`
 
 - Exactly one allocation can exist per `user_id`.
 - Every percentage must be numeric, present, `>= 0`, and `<= 100`.
-- The four percentages must total exactly `100.00` after the accepted precision normalization.
+- The four percentages must total exactly `100.00` after accepted precision normalization.
 - API routes must ignore any client-supplied `user_id` and derive it from the Supabase session.
 
 ### State Transitions
@@ -53,7 +53,7 @@ Application constants in `src/config/constants.ts`.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `slug` | `'necessary' \| 'investments' \| 'savings' \| 'leisure'` | Yes | Canonical identifier used in code/contracts. |
+| `slug` | `'necessary' | 'investments' | 'savings' | 'leisure'` | Yes | Canonical identifier used in code/contracts. |
 | `spanish_name` | `string` | Yes | User-facing label. |
 | `english_name` | `string` | Yes | Reference label for developers/metadata. |
 | `description` | `string` | No | Spanish helper copy for UI. |
@@ -70,37 +70,42 @@ Application constants in `src/config/constants.ts`.
 
 ### Relationships
 
-- Has many default budget categories.
+- Has many budget categories.
 - Receives one persistent allocation percentage in `Pillar Allocation`.
 - Contains category spending totals in `Monthly Budget Summary`.
 
 ### Validation Rules
 
 - Pillar slugs are fixed for this feature and are not user-editable.
-- Every default category must reference exactly one fixed pillar slug.
+- Every budget category must reference exactly one fixed pillar slug.
 
 ## Entity: Budget Category
 
-A default selectable category for expenses, mapped to one parent pillar.
+A selectable category for expenses, mapped to one parent pillar.
 
-### Representation
+### Persistence
 
-Application constants in `src/config/constants.ts`, exposed to clients through `GET /api/budget/categories`.
+Table: `budget_categories`
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `slug` | `string` | Yes | Canonical category identifier from the specification. |
-| `spanish_name` | `string` | Yes | User-facing display name. |
-| `english_name` | `string` | Yes | Reference name. |
+| `id` | `uuid` | Yes | Primary key used as the form/API value for expenses. |
+| `user_id` | `uuid | null` | No | `null` for global/default categories; set for user-owned custom categories. |
+| `slug` | `text` | Yes | Canonical category identifier. Unique globally for default categories and per user for custom categories. |
+| `spanish_name` | `text` | Yes | User-facing display name. |
+| `english_name` | `text` | Yes | Reference name. |
 | `pillar` | `BudgetPillarSlug` | Yes | Parent pillar. |
-| `color` | `string` | Yes | Hex display color. |
-| `is_default` | `true` | Yes | Indicates this category belongs to the default catalog. |
+| `color` | `text` | Yes | Hex display color. |
+| `is_default` | `boolean` | Yes | `true` for global default categories; `false` for user-owned custom categories. |
+| `created_at` | `timestamptz` | Yes | Creation timestamp. |
+| `updated_at` | `timestamptz` | Yes | Last update timestamp. |
 
 ### Default Catalog
 
 | Pillar | Category Slug | Spanish Name | English Name | Color |
 |--------|---------------|--------------|--------------|-------|
 | necessary | housing | Vivienda | Housing | #0f766e |
+| necessary | basic-clothes | Ropa básica | Basic clothing | #0f766e |
 | necessary | utilities | Servicios públicos | Utilities | #0d9488 |
 | necessary | internet-phone | Internet y teléfono | Internet & Phone | #14b8a6 |
 | necessary | groceries | Supermercado | Groceries | #2dd4bf |
@@ -116,8 +121,14 @@ Application constants in `src/config/constants.ts`, exposed to clients through `
 | necessary | pets | Mascotas | Pets | #115e59 |
 | necessary | banking-fees | Bancos y comisiones | Banking & Fees | #047857 |
 | necessary | emergency-repairs | Emergencias y reparaciones | Emergency / Repairs | #059669 |
+| investments | investments | Inversiones | Investments | #7c3aed |
+| investments | retirement | Retiro | Retirement | #8b5cf6 |
+| savings | emergency-fund | Fondo de emergencia | Emergency Fund | #2563eb |
+| savings | savings-goals | Metas de ahorro | Savings Goals | #3b82f6 |
+| savings | extra-debt-payments | Pagos extra de deuda | Extra Debt Payments | #60a5fa |
 | leisure | restaurants-dining | Restaurantes y comidas | Restaurants & Dining | #f59e0b |
 | leisure | entertainment | Entretenimiento | Entertainment | #fb923c |
+| leisure | fashion-clothes | Ropa y accesorios | Clothing & accessories | #0f766e |
 | leisure | subscriptions | Suscripciones | Subscriptions | #f97316 |
 | leisure | shopping | Compras | Shopping | #ea580c |
 | leisure | hobbies | Pasatiempos | Hobbies | #c2410c |
@@ -131,24 +142,19 @@ Application constants in `src/config/constants.ts`, exposed to clients through `
 | leisure | beauty-self-care | Belleza y autocuidado | Beauty & Self-care | #f59e0b |
 | leisure | gaming | Videojuegos | Gaming | #fb923c |
 | leisure | alcohol-nightlife | Alcohol y vida nocturna | Alcohol & Nightlife | #f97316 |
-| savings | emergency-fund | Fondo de emergencia | Emergency Fund | #2563eb |
-| savings | savings-goals | Metas de ahorro | Savings Goals | #3b82f6 |
-| savings | extra-debt-payments | Pagos extra de deuda | Extra Debt Payments | #60a5fa |
-| investments | investments | Inversiones | Investments | #7c3aed |
-| investments | retirement | Retiro | Retirement | #8b5cf6 |
 
 ### Relationships
 
 - Belongs to exactly one `Budget Pillar`.
-- May be selected by many `Expense` records through `category_slug`.
-- Existing expenses without `category_slug` may map to a default category by legacy category text if an alias exists.
+- May be selected by many `Expense` records through `expenses.category_id`.
+- Global/default categories have `user_id = null`; future user categories can be user-owned rows.
 
 ### Validation Rules
 
-- Slug must be unique across the default catalog.
+- Slug must be unique across global default categories and unique per user for custom categories.
 - Spanish display names must be used in user-facing selectors.
-- A default-catalog expense must use one known category slug.
-- Outside-catalog historical values remain valid for display/editing but are marked as outside the default catalog.
+- A new or updated expense must use one accessible category ID: either a global category or one owned by the authenticated user.
+- Global categories can be read by authenticated users but cannot be modified by users.
 
 ## Entity: Expense
 
@@ -158,31 +164,55 @@ An existing recorded spending entry. This feature extends how expenses map to ca
 
 See current `expenses` table and `src/types/budget.types.ts` for existing amount/date/installment fields.
 
-### Proposed Additional Field
+### Category Field
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `category_slug` | `text` | No | Canonical default category slug for new/migrated catalog expenses. Nullable to preserve outside-catalog historical expenses. |
+| `category_id` | `uuid` | Yes for normal expense flows | References `budget_categories(id)`. Used for category labels and pillar rollups. |
+| `category` | `text | null` | No / legacy | Legacy category text retained temporarily so older rows can be migrated. |
 
 ### Relationships
 
 - Belongs to one authenticated user through `user_id`.
-- Optionally maps to one default `Budget Category` through `category_slug`.
+- Maps to one accessible `Budget Category` through `category_id`.
 - Contributes to category and pillar totals for the month containing `spent_at`.
 
 ### Validation Rules
 
-- New expenses created from the default selector must include a known `category_slug`.
-- `category` should store the Spanish display name for selected default categories at creation time for backward compatibility and readable historical rows.
-- Updates must preserve historical custom `category` values if the user does not reclassify them.
-- Negative expense behavior follows existing product rules; if allowed for refunds/corrections, rollups must sum the signed amount consistently.
+- New expenses created from the category selector must include a valid `category_id` UUID.
+- The selected category must be global (`user_id` null) or owned by the authenticated user.
+- Updates preserve the current category if `category_id` is omitted.
+- Legacy rows with `category_id` null are handled by the category migration flow before normal joined expense display/summary.
 
 ### State Transitions
 
-- **Default categorized**: `category_slug` matches a default category; expense contributes to that category and its parent pillar.
-- **Legacy mappable**: `category_slug` is null, but `category` matches an alias/default name; summary can count it under the mapped default category and should allow backfill.
-- **Outside catalog**: `category_slug` is null and text does not map; summary keeps it visible under an outside-catalog grouping and edit UI prompts reclassification.
-- **Reclassified**: User edits the expense and selects a default category; `category_slug` is set and `category` may be updated to the Spanish default name.
+- **Categorized**: `category_id` references an accessible category; expense contributes to that category and its parent pillar.
+- **Legacy pending migration**: `category_id` is null and legacy `category` text exists; expense is available in the migration preview.
+- **Migrated**: User assigns a category ID through the migration flow; future expense reads and summaries use the category relation.
+
+## Entity: Expense Category Migration Preview
+
+An API response model and UI workflow for rows that still need a category relation.
+
+### Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `expenses` | `ExpenseCategoryMigrationItem[]` | Legacy expenses with `category_id` null and a legacy category value. |
+| `categories` | `BudgetCategory[]` | Accessible categories that can be assigned. |
+
+### Migration Item Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `string` | Expense ID. |
+| `description` | `string` | Expense description. |
+| `amount` | `number` | Expense amount. |
+| `spent_at` | `string` | Expense date. |
+| `legacy_category` | `string` | Original free-text category preserved for review. |
+| `notes` | `string | null` | Existing notes. |
+| `installment_group_id` | `string | null` | Installment group if present. |
+| `suggested_category_id` | `string | null` | Suggested category ID from alias/display-name matching. |
 
 ## Entity: Monthly Budget Summary
 
@@ -196,10 +226,9 @@ An API response model, not a persisted table.
 | `total_income` | `number` | Sum of income received in the selected month. |
 | `total_expenses` | `number` | Sum of expenses spent in the selected month. |
 | `balance` | `number` | `total_income - total_expenses`. |
-| `allocation` | `PillarAllocation \| null` | Saved persistent allocation, if any. |
+| `allocation` | `PillarAllocation | null` | Saved persistent allocation, if any. |
 | `pillars` | `PillarSummary[]` | Four pillar summaries in fixed order. |
 | `categories` | `CategorySummary[]` | Category-level summaries retained for compatibility and richer UI. |
-| `outside_catalog_categories` | `OutsideCatalogCategorySummary[]` | Unmapped categories that remain visible and editable. |
 
 ### Pillar Summary Fields
 
@@ -207,18 +236,34 @@ An API response model, not a persisted table.
 | --- | --- | --- |
 | `pillar` | `BudgetPillarSlug` | Canonical pillar slug. |
 | `spanish_name` | `string` | Spanish display label. |
-| `percentage` | `number \| null` | Saved allocation percentage for this pillar, or null. |
-| `target_amount` | `number \| null` | `total_income * percentage / 100`, or null if unavailable. |
+| `percentage` | `number | null` | Saved allocation percentage for this pillar, or null. |
+| `target_amount` | `number | null` | `total_income * percentage / 100`, or null if unavailable. |
 | `actual_amount` | `number` | Sum of selected-month expenses in this pillar. |
-| `remaining_amount` | `number \| null` | `target_amount - actual_amount`, or null if target unavailable. |
-| `target_usage_percentage` | `number \| null` | `actual_amount / target_amount * 100`, or null if target unavailable/zero. |
-| `status` | `'no-allocation' \| 'no-income' \| 'ok' \| 'warning' \| 'exceeded'` | Pillar target state. |
+| `remaining_amount` | `number | null` | `target_amount - actual_amount`, or null if target unavailable. |
+| `target_usage_percentage` | `number | null` | `actual_amount / target_amount * 100`, or null if target unavailable/zero. |
+| `status` | `'no-allocation' | 'no-income' | 'ok' | 'warning' | 'exceeded'` | Pillar target state. |
 | `categories` | `CategorySummary[]` | Category breakdown for this pillar. |
+
+### Category Summary Fields
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `category_id` | `string` | Budget category row ID. |
+| `category` | `string` | Spanish display label for compatibility. |
+| `pillar` | `BudgetPillarSlug` | Parent pillar slug. |
+| `spanish_name` | `string` | Spanish display label. |
+| `english_name` | `string` | English reference label. |
+| `color` | `string` | Category display color. |
+| `spent` | `number` | Monthly spending in this category. |
+| `limit` | `number | null` | Optional existing budget limit matched by Spanish category label. |
+| `percentage` | `number | null` | Budget-limit usage percentage. |
+| `status` | `'ok' | 'warning' | 'exceeded'` | Category limit status. |
+| `is_default` | `boolean` | Whether the category is a global/default category. |
 
 ### Relationships
 
-- Reads the selected user's `income`, `expenses`, `budget_limits`, and persistent `budget_pillar_allocations`.
-- Uses the default catalog to group categories under pillars.
+- Reads the selected user's `income`, categorized `expenses`, `budget_limits`, and persistent `budget_pillar_allocations`.
+- Uses joined `budget_categories` rows to group categories under pillars.
 
 ### Validation Rules
 

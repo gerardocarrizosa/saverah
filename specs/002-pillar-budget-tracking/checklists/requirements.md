@@ -32,4 +32,4 @@
 ## Notes
 
 - Validation passed with no clarification markers.
-- The specification defines monthly four-pillar budget percentages, category-to-pillar tracking, complete default category coverage, historical category preservation, and measurable success criteria.
+- The specification defines persistent four-pillar budget percentages, category-to-pillar tracking through the database-backed category catalog, legacy category migration, and measurable success criteria.
