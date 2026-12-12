@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import { createExpenseSchema } from '@/lib/validations/budget.schemas';
 import { useBudget } from '@/hooks/useBudget';
-import { EXPENSE_CATEGORIES, DEFAULT_CURRENCY } from '@/config/constants';
+import { useBudgetCategories } from '@/hooks/useBudgetCategories';
+import { DEFAULT_CURRENCY } from '@/config/constants';
 import {
   FileText,
   Calendar,
@@ -22,7 +23,7 @@ import {
 
 interface ExpenseFormValues {
   description: string;
-  category: string;
+  category_id: string;
   amount: number;
   spent_at: string;
   notes: string;
@@ -32,7 +33,7 @@ interface ExpenseFormValues {
 
 const initialValues: ExpenseFormValues = {
   description: '',
-  category: '',
+  category_id: '',
   amount: 0,
   spent_at: new Date().toISOString().split('T')[0],
   notes: '',
@@ -43,6 +44,7 @@ const initialValues: ExpenseFormValues = {
 export default function NewExpensePage() {
   const router = useRouter();
   const { addExpense } = useBudget();
+  const { pillars, categories, loading: categoriesLoading } = useBudgetCategories();
   const [error, setError] = useState<string | null>(null);
 
   return (
@@ -75,7 +77,7 @@ export default function NewExpensePage() {
           try {
             const baseExpense = {
               description: values.description,
-              category: values.category,
+              category_id: values.category_id,
               amount: values.amount,
               spent_at: values.spent_at,
               notes: values.notes || undefined,
@@ -136,20 +138,26 @@ export default function NewExpensePage() {
                 Categoría
               </label>
               <Field
-                name="category"
+                name="category_id"
                 as="select"
                 className="w-full bg-base-200 rounded-xl border-none px-4 py-3 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
-                disabled={isSubmitting}
+                disabled={isSubmitting || categoriesLoading}
               >
                 <option value="">Selecciona una categoría</option>
-                {EXPENSE_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
+                {pillars.map((pillar) => (
+                  <optgroup key={pillar.slug} label={pillar.spanish_name}>
+                    {categories.filter(
+                      (category) => category.pillar === pillar.slug,
+                    ).map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.spanish_name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </Field>
               <ErrorMessage
-                name="category"
+                name="category_id"
                 component="div"
                 className="text-error text-sm"
               />

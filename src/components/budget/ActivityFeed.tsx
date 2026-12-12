@@ -141,7 +141,7 @@ export function ActivityFeed({ income, expenses }: ActivityFeedProps) {
                       </p>
                       <p className="font-[family-name:var(--font-body)] text-xs text-base-content/60 flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
-                        {expense.category} • {formatDate(expense.spent_at)}
+                        {expense.category.spanish_name} • {formatDate(expense.spent_at)}
                       </p>
                     </div>
                   </div>

@@ -11,6 +11,8 @@ import type {
   CreateExpenseResponse,
   DeleteExpenseScope,
   DeleteExpenseResult,
+  MonthlyPillarAllocation,
+  PillarAllocationInput,
 } from '@/types/budget.types';
 
 export function useBudget(initialData?: { income?: Income[]; expenses?: Expense[]; summary?: BudgetSummary }) {
@@ -103,6 +105,23 @@ export function useBudget(initialData?: { income?: Income[]; expenses?: Expense[
     return res.data.data;
   };
 
+  const getPillarAllocation = async (month: string) => {
+    const res = await api.get<{ data: MonthlyPillarAllocation | null }>(
+      '/budget/pillar-allocations',
+      { params: { month } },
+    );
+    return res.data.data;
+  };
+
+  const savePillarAllocation = async (data: PillarAllocationInput) => {
+    const res = await api.put<{ data: MonthlyPillarAllocation }>(
+      '/budget/pillar-allocations',
+      data,
+    );
+    setSummary((prev) => (prev ? { ...prev, allocation: res.data.data } : prev));
+    return res.data.data;
+  };
+
   return {
     income,
     expenses,
@@ -117,5 +136,7 @@ export function useBudget(initialData?: { income?: Income[]; expenses?: Expense[
     updateIncome,
     deleteIncome,
     setBudgetLimit,
+    getPillarAllocation,
+    savePillarAllocation,
   };
 }

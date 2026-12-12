@@ -197,6 +197,18 @@ function CategoryCard({
         />
       )}
 
+      {category.pillar && (
+        <p className="text-[10px] font-bold uppercase tracking-widest text-base-content/40">
+          Pilar: {category.pillar === 'necessary'
+            ? 'Gastos necesarios'
+            : category.pillar === 'investments'
+              ? 'Inversiones'
+              : category.pillar === 'savings'
+                ? 'Ahorros'
+                : 'Ocio'}
+        </p>
+      )}
+
       {savingCategory === category.category && (
         <div className="flex items-center gap-2 text-sm text-info">
           <Loader2 className="w-4 h-4 animate-spin" />

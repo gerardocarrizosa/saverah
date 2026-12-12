@@ -1,3 +1,51 @@
+export type BudgetPillarSlug = 'necessary' | 'investments' | 'savings' | 'leisure';
+
+export type BudgetPillar = {
+  slug: BudgetPillarSlug;
+  spanish_name: string;
+  english_name: string;
+  description?: string;
+  color: string;
+};
+
+export type BudgetCategory = {
+  id: string;
+  user_id: string | null;
+  slug: string;
+  spanish_name: string;
+  english_name: string;
+  pillar: BudgetPillarSlug;
+  color: string;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BudgetCategoriesResponse = {
+  pillars: BudgetPillar[];
+  categories: BudgetCategory[];
+};
+
+export type MonthlyPillarAllocation = {
+  id: string;
+  user_id?: string;
+  month: string;
+  necessary_percentage: number;
+  investments_percentage: number;
+  savings_percentage: number;
+  leisure_percentage: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PillarAllocationInput = {
+  month: string;
+  necessary_percentage: number;
+  investments_percentage: number;
+  savings_percentage: number;
+  leisure_percentage: number;
+};
+
 export type Income = {
   id: string;
   user_id: string;
@@ -5,7 +53,7 @@ export type Income = {
   type: 'steady' | 'variable' | 'other';
   amount: number;
   received_at: string;
-  notes?: string;
+  notes?: string | null;
   created_at: string;
 };
 
@@ -14,7 +62,8 @@ export type Expense = {
   user_id: string;
   description: string;
   amount: number;
-  category: string;
+  category_id: string;
+  category: BudgetCategory;
   spent_at: string;
   notes?: string | null;
   created_at: string;
@@ -29,7 +78,7 @@ export type Expense = {
 export type SingleExpenseInput = {
   description: string;
   amount: number;
-  category: string;
+  category_id: string;
   spent_at: string | Date;
   notes?: string | null;
   is_installment?: false | null;
@@ -39,7 +88,7 @@ export type SingleExpenseInput = {
 export type InstallmentExpenseInput = {
   description: string;
   amount: number;
-  category: string;
+  category_id: string;
   spent_at: string | Date;
   notes?: string | null;
   is_installment: true;
@@ -67,16 +116,37 @@ export type BudgetLimit = {
 };
 
 export type CategorySummary = {
+  category_id: string;
   category: string;
+  pillar: BudgetPillarSlug;
+  spanish_name: string;
+  english_name: string;
+  color: string;
   spent: number;
   limit: number | null;
   percentage: number | null;
   status: 'ok' | 'warning' | 'exceeded';
+  is_default: boolean;
+};
+
+export type PillarSummary = {
+  pillar: BudgetPillarSlug;
+  spanish_name: string;
+  percentage: number | null;
+  target_amount: number | null;
+  actual_amount: number;
+  remaining_amount: number | null;
+  target_usage_percentage: number | null;
+  status: 'no-allocation' | 'no-income' | 'ok' | 'warning' | 'exceeded';
+  categories: CategorySummary[];
 };
 
 export type BudgetSummary = {
+  month: string;
   total_income: number;
   total_expenses: number;
   balance: number;
+  allocation: MonthlyPillarAllocation | null;
+  pillars: PillarSummary[];
   categories: CategorySummary[];
 };

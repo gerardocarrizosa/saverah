@@ -6,6 +6,15 @@ import {
   isMonthFormatError,
 } from "@/lib/api/budget";
 import { createExpenseSchema } from "@/lib/validations/budget.schemas";
+import { ValidationError } from "yup";
+
+function formatValidationError(error: unknown): string[] {
+  if (error instanceof ValidationError) {
+    return error.errors.length ? error.errors : ["Datos inválidos"];
+  }
+
+  return [error instanceof Error ? error.message : "Datos inválidos"];
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -60,12 +69,10 @@ export async function POST(req: NextRequest) {
       const expense = await createExpense(user.id, validated);
       return NextResponse.json({ data: expense }, { status: 201 });
     } catch (validationError: unknown) {
-      console.log("validationError =>", validationError);
-      const errorMessage =
-        validationError instanceof Error
-          ? validationError.message
-          : "Validation error";
-      return NextResponse.json({ error: errorMessage }, { status: 422 });
+      return NextResponse.json(
+        { error: formatValidationError(validationError) },
+        { status: 422 },
+      );
     }
   } catch (err) {
     console.error("[API Error]", err);

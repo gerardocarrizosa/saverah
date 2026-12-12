@@ -5,7 +5,7 @@ type InstallmentDraftInput = {
   groupId: string;
   description: string;
   amount: number;
-  category: string;
+  categoryId: string;
   spentAt: Date;
   notes?: string | null;
   installmentCount: number;
@@ -15,7 +15,7 @@ export type InstallmentExpenseDraft = {
   user_id: string;
   description: string;
   amount: number;
-  category: string;
+  category_id: string;
   spent_at: string;
   notes: string | null;
   installment_group_id: string;
@@ -68,7 +68,7 @@ export function generateInstallmentExpenseDrafts({
   groupId,
   description,
   amount,
-  category,
+  categoryId,
   spentAt,
   notes,
   installmentCount,
@@ -82,7 +82,7 @@ export function generateInstallmentExpenseDrafts({
     user_id: userId,
     description,
     amount: amounts[index],
-    category,
+    category_id: categoryId,
     spent_at: toDateOnly(date),
     notes: notes || null,
     installment_group_id: groupId,
