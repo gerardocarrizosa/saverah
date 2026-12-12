@@ -1,6 +1,14 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { ActivityItem } from '@/types/dashboard.types';
 
+type RecentExpenseRow = {
+  id: string;
+  description: string;
+  amount: number;
+  spent_at: string;
+  category: { spanish_name: string } | { spanish_name: string }[] | null;
+};
+
 function getCurrentMonthRange(timezone = 'America/Hermosillo'): { start: string; end: string } {
   const now = new Date();
   
@@ -47,7 +55,7 @@ export async function getRecentActivity(userId: string, limit: number = 5): Prom
   // Get recent expenses
   const { data: expensesData, error: expensesError } = await supabase
     .from('expenses')
-    .select('*')
+    .select('id, description, amount, spent_at, category:budget_categories!expenses_category_id_fkey(spanish_name)')
     .eq('user_id', userId)
     .gte('spent_at', start)
     .lte('spent_at', end)
@@ -79,14 +87,20 @@ export async function getRecentActivity(userId: string, limit: number = 5): Prom
       date: income.received_at,
       category: 'Ingreso',
     })),
-    ...(expensesData || []).map((expense) => ({
-      id: expense.id,
-      type: 'expense' as const,
-      description: expense.description,
-      amount: expense.amount,
-      date: expense.spent_at,
-      category: expense.category,
-    })),
+    ...((expensesData || []) as RecentExpenseRow[]).map((expense) => {
+      const category = Array.isArray(expense.category)
+        ? expense.category[0]
+        : expense.category;
+
+      return {
+        id: expense.id,
+        type: 'expense' as const,
+        description: expense.description,
+        amount: expense.amount,
+        date: expense.spent_at,
+        category: category?.spanish_name || 'Gasto',
+      };
+    }),
     ...(paymentsData || []).map((payment) => ({
       id: payment.id,
       type: 'payment' as const,

@@ -16,23 +16,6 @@ interface ExpenseListProps {
   expenses: Expense[];
 }
 
-function getCategoryColor(category: string): string {
-  const colors: Record<string, string> = {
-    Vivienda: "text-primary",
-    Alimentación: "text-secondary",
-    Transporte: "text-accent",
-    Servicios: "text-primary",
-    Salud: "text-success",
-    Educación: "text-warning",
-    Entretenimiento: "text-error",
-    Ropa: "text-base-content",
-    Tecnología: "text-primary",
-    Ahorro: "text-success",
-    Otros: "text-base-content/60",
-  };
-  return colors[category] || "text-base-content/60";
-}
-
 export function ExpenseList({ expenses }: ExpenseListProps) {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [minAmount, setMinAmount] = useState("");
@@ -65,7 +48,7 @@ export function ExpenseList({ expenses }: ExpenseListProps) {
   }
 
   const categories = Array.from(
-    new Set(expenses.map((expense) => expense.category)),
+    new Set(expenses.map((expense) => expense.category.spanish_name)),
   ).sort((a, b) => a.localeCompare(b, "es"));
   const minAmountValue = Number(minAmount);
   const maxAmountValue = Number(maxAmount);
@@ -75,7 +58,7 @@ export function ExpenseList({ expenses }: ExpenseListProps) {
     maxAmount.trim() !== "" && Number.isFinite(maxAmountValue);
   const hasActiveFilters = selectedCategory || hasMinAmount || hasMaxAmount;
   const filteredExpenses = expenses.filter((expense) => {
-    if (selectedCategory && expense.category !== selectedCategory) {
+    if (selectedCategory && expense.category.spanish_name !== selectedCategory) {
       return false;
     }
 
@@ -194,10 +177,8 @@ export function ExpenseList({ expenses }: ExpenseListProps) {
                       {expense.description}
                     </h4>
                     <div className="flex flex-wrap items-center gap-3 mt-1">
-                      <span
-                        className={`font-(family-name:--font-body) text-[10px] uppercase tracking-widest font-bold ${getCategoryColor(expense.category)}`}
-                      >
-                        {expense.category}
+                      <span className="font-(family-name:--font-body) text-[10px] uppercase tracking-widest font-bold text-base-content/60">
+                        {expense.category.spanish_name}
                       </span>
                       <span className="font-(family-name:--font-body) text-[10px] text-base-content/40 uppercase tracking-wider flex items-center gap-1">
                         {formatDate(expense.spent_at, { includeYear: false })}

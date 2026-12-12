@@ -22,7 +22,8 @@ function calculateInsights(expenses: Expense[]): ExpenseInsights {
   // Group by category
   const byCategory = expenses.reduce(
     (acc, expense) => {
-      acc[expense.category] = (acc[expense.category] || 0) + expense.amount;
+      const category = expense.category.spanish_name;
+      acc[category] = (acc[category] || 0) + expense.amount;
       return acc;
     },
     {} as Record<string, number>,

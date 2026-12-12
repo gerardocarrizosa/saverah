@@ -50,6 +50,45 @@ export type Database = {
         }
         Relationships: []
       }
+      budget_categories: {
+        Row: {
+          color: string
+          created_at: string
+          english_name: string
+          id: string
+          is_default: boolean
+          pillar: string
+          slug: string
+          spanish_name: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          color: string
+          created_at?: string
+          english_name: string
+          id?: string
+          is_default?: boolean
+          pillar: string
+          slug: string
+          spanish_name: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          english_name?: string
+          id?: string
+          is_default?: boolean
+          pillar?: string
+          slug?: string
+          spanish_name?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       budget_limits: {
         Row: {
           category: string
@@ -70,6 +109,92 @@ export type Database = {
           created_at?: string | null
           id?: string
           monthly_limit?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      budget_pillar_allocation_history: {
+        Row: {
+          allocation_id: string
+          changed_at: string
+          id: string
+          new_investments_percentage: number
+          new_leisure_percentage: number
+          new_necessary_percentage: number
+          new_savings_percentage: number
+          previous_investments_percentage: number
+          previous_leisure_percentage: number
+          previous_necessary_percentage: number
+          previous_savings_percentage: number
+          user_id: string
+        }
+        Insert: {
+          allocation_id: string
+          changed_at?: string
+          id?: string
+          new_investments_percentage: number
+          new_leisure_percentage: number
+          new_necessary_percentage: number
+          new_savings_percentage: number
+          previous_investments_percentage: number
+          previous_leisure_percentage: number
+          previous_necessary_percentage: number
+          previous_savings_percentage: number
+          user_id: string
+        }
+        Update: {
+          allocation_id?: string
+          changed_at?: string
+          id?: string
+          new_investments_percentage?: number
+          new_leisure_percentage?: number
+          new_necessary_percentage?: number
+          new_savings_percentage?: number
+          previous_investments_percentage?: number
+          previous_leisure_percentage?: number
+          previous_necessary_percentage?: number
+          previous_savings_percentage?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budget_pillar_allocation_history_allocation_id_fkey"
+            columns: ["allocation_id"]
+            isOneToOne: false
+            referencedRelation: "budget_pillar_allocations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      budget_pillar_allocations: {
+        Row: {
+          created_at: string
+          id: string
+          investments_percentage: number
+          leisure_percentage: number
+          necessary_percentage: number
+          savings_percentage: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          investments_percentage: number
+          leisure_percentage: number
+          necessary_percentage: number
+          savings_percentage: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          investments_percentage?: number
+          leisure_percentage?: number
+          necessary_percentage?: number
+          savings_percentage?: number
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -148,7 +273,7 @@ export type Database = {
       expenses: {
         Row: {
           amount: number
-          category: string
+          category_id: string
           created_at: string | null
           description: string
           id: string
@@ -164,7 +289,7 @@ export type Database = {
         }
         Insert: {
           amount: number
-          category: string
+          category_id: string
           created_at?: string | null
           description: string
           id?: string
@@ -180,7 +305,7 @@ export type Database = {
         }
         Update: {
           amount?: number
-          category?: string
+          category_id?: string
           created_at?: string | null
           description?: string
           id?: string
@@ -194,7 +319,15 @@ export type Database = {
           spent_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "expenses_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "budget_categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       income: {
         Row: {

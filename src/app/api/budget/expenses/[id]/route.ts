@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { updateExpense, deleteExpense } from '@/lib/api/budget';
 import { updateExpenseSchema } from '@/lib/validations/budget.schemas';
+import { ValidationError } from 'yup';
+
+function formatValidationError(error: unknown): string[] {
+  if (error instanceof ValidationError) {
+    return error.errors.length ? error.errors : ['Datos inválidos'];
+  }
+
+  return [error instanceof Error ? error.message : 'Datos inválidos'];
+}
 
 export async function PATCH(
   req: NextRequest,
@@ -28,9 +37,8 @@ export async function PATCH(
       const expense = await updateExpense(user.id, id, validated);
       return NextResponse.json({ data: expense });
     } catch (validationError: unknown) {
-      const errorMessage = validationError instanceof Error ? validationError.message : 'Validation error';
       return NextResponse.json(
-        { error: errorMessage },
+        { error: formatValidationError(validationError) },
         { status: 422 },
       );
     }

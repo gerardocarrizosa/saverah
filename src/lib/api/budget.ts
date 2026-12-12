@@ -1,71 +1,187 @@
-import { createSupabaseServerClient } from '../supabase/server';
-import type { Income, Expense, BudgetLimit, BudgetSummary, CategorySummary, DeleteExpenseResult, DeleteExpenseScope } from '@/types/budget.types';
-import type { CreateIncomeInput, CreateExpenseInput, UpdateExpenseInput, UpdateIncomeInput } from '../validations/budget.schemas';
-import { generateInstallmentExpenseDrafts } from '@/lib/utils/installments';
+import { createSupabaseServerClient } from "../supabase/server";
+import type {
+  Income,
+  Expense,
+  BudgetLimit,
+  BudgetSummary,
+  DeleteExpenseResult,
+  DeleteExpenseScope,
+  ExpenseCategoryMigrationMapping,
+  ExpenseCategoryMigrationPreview,
+  ExpenseCategoryMigrationResult,
+  PillarAllocation,
+  BudgetCategory,
+} from "@/types/budget.types";
+import type {
+  CreateIncomeInput,
+  CreateExpenseInput,
+  UpdateExpenseInput,
+  UpdateIncomeInput,
+  PillarAllocationInput,
+} from "../validations/budget.schemas";
+import { generateInstallmentExpenseDrafts } from "@/lib/utils/installments";
+import {
+  MONTH_FORMAT_ERROR,
+  buildCategoryAndPillarSummaries,
+  getBudgetPillars,
+  getMonthDateRange,
+} from "@/lib/utils/budgetPillars";
 
-const MONTH_FORMAT_ERROR = 'El mes debe tener formato YYYY-MM';
+const EXPENSE_WITH_CATEGORY_SELECT = `
+  id,
+  user_id,
+  description,
+  amount,
+  category_id,
+  spent_at,
+  notes,
+  created_at,
+  installment_group_id,
+  installment_number,
+  installment_total,
+  installment_total_amount,
+  installment_start_date,
+  installment_end_date,
+  category:budget_categories!expenses_category_id_fkey(
+    id,
+    user_id,
+    slug,
+    spanish_name,
+    english_name,
+    pillar,
+    color,
+    is_default,
+    created_at,
+    updated_at
+  )
+`;
 
-export function getMonthRange(month?: string, timezone = 'America/Hermosillo'): { start: string; end: string; month: string } {
-  let year: number;
-  let monthNumber: number;
+type ExpenseRow = Omit<Expense, "category"> & {
+  category: BudgetCategory | BudgetCategory[] | null;
+};
 
-  if (month) {
-    const match = /^(\d{4})-(\d{2})$/.exec(month);
-    if (!match) throw new Error(MONTH_FORMAT_ERROR);
+type LegacyExpenseCategoryRow = {
+  id: string;
+  description: string;
+  amount: number | string;
+  spent_at: string;
+  category: string | null;
+  notes: string | null;
+  installment_group_id: string | null;
+};
 
-    year = Number(match[1]);
-    monthNumber = Number(match[2]);
-    if (monthNumber < 1 || monthNumber > 12) throw new Error(MONTH_FORMAT_ERROR);
-  } else {
-    const now = new Date();
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      year: 'numeric',
-      month: 'numeric',
-    });
-    const parts = formatter.formatToParts(now);
-    year = Number(parts.find((p) => p.type === 'year')?.value || now.getFullYear());
-    monthNumber = Number(parts.find((p) => p.type === 'month')?.value || now.getMonth() + 1);
+const LEGACY_CATEGORY_ALIAS_TO_SLUG: Record<string, string> = {
+  vivienda: "housing",
+  despensa: "groceries",
+  alimentacion: "restaurants-dining",
+  transporte: "transportation",
+  servicios: "utilities",
+  salud: "healthcare",
+  educacion: "education",
+  entretenimiento: "entertainment",
+  ahorro: "savings-goals",
+  otros: "miscellaneous",
+};
+
+function normalizeLegacyCategory(input: string): string {
+  return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function getSuggestedBudgetCategoryId(
+  legacyCategory: string,
+  categories: BudgetCategory[],
+): string | null {
+  const normalized = normalizeLegacyCategory(legacyCategory);
+  const aliasSlug = LEGACY_CATEGORY_ALIAS_TO_SLUG[normalized];
+
+  if (aliasSlug) {
+    return (
+      categories.find((category) => category.slug === aliasSlug)?.id ?? null
+    );
   }
 
-  const startDate = new Date(Date.UTC(year, monthNumber - 1, 1, 0, 0, 0, 0));
-  const endDate = new Date(Date.UTC(year, monthNumber, 0, 23, 59, 59, 999));
+  const matchingCategory = categories.find((category) => {
+    return [category.slug, category.spanish_name, category.english_name].some(
+      (value) => normalizeLegacyCategory(value) === normalized,
+    );
+  });
 
-  return {
-    start: startDate.toISOString().slice(0, 10),
-    end: endDate.toISOString().slice(0, 10),
-    month: `${year}-${String(monthNumber).padStart(2, '0')}`,
-  };
+  return matchingCategory?.id ?? null;
+}
+
+export function getMonthRange(
+  month?: string,
+  timezone = "America/Hermosillo",
+): { start: string; end: string; month: string } {
+  return getMonthDateRange(month || undefined, timezone);
 }
 
 function toDate(input: string | Date): Date {
   return input instanceof Date ? input : new Date(`${input}T00:00:00.000Z`);
 }
 
+function mapExpenseRow(row: ExpenseRow): Expense {
+  const category = Array.isArray(row.category) ? row.category[0] : row.category;
+  if (!category) throw new Error("Expense category not found");
+
+  return {
+    ...row,
+    category,
+  };
+}
+
 export function isMonthFormatError(error: unknown): boolean {
   return error instanceof Error && error.message === MONTH_FORMAT_ERROR;
 }
 
-export async function getIncome(userId: string, month?: string): Promise<Income[]> {
+export async function getIncome(
+  userId: string,
+  month?: string,
+): Promise<Income[]> {
   const supabase = await createSupabaseServerClient();
   const { start, end } = getMonthRange(month);
-  
+
   const { data, error } = await supabase
-    .from('income')
-    .select('*')
-    .eq('user_id', userId)
-    .gte('received_at', start)
-    .lte('received_at', end)
-    .order('received_at', { ascending: false });
+    .from("income")
+    .select("*")
+    .eq("user_id", userId)
+    .gte("received_at", start)
+    .lte("received_at", end)
+    .order("received_at", { ascending: false });
 
   if (error) throw error;
   return data || [];
 }
 
-export async function createIncome(userId: string, input: CreateIncomeInput): Promise<Income> {
+export async function getIncomeById(
+  userId: string,
+  id: string,
+): Promise<Income | null> {
+  const supabase = await createSupabaseServerClient();
+
+  const { data, error } = await supabase
+    .from("income")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data || null;
+}
+
+export async function createIncome(
+  userId: string,
+  input: CreateIncomeInput,
+): Promise<Income> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
-    .from('income')
+    .from("income")
     .insert({
       ...input,
       user_id: userId,
@@ -75,7 +191,7 @@ export async function createIncome(userId: string, input: CreateIncomeInput): Pr
     .single();
 
   if (error) throw error;
-  if (!data) throw new Error('Failed to create income');
+  if (!data) throw new Error("Failed to create income");
   return data;
 }
 
@@ -91,44 +207,95 @@ export async function updateIncome(
   }
 
   const { data, error } = await supabase
-    .from('income')
+    .from("income")
     .update(updateData)
-    .eq('user_id', userId)
-    .eq('id', id)
+    .eq("user_id", userId)
+    .eq("id", id)
     .select()
     .single();
 
   if (error) throw error;
-  if (!data) throw new Error('Income not found');
+  if (!data) throw new Error("Income not found");
   return data;
 }
 
 export async function deleteIncome(userId: string, id: string): Promise<void> {
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from('income').delete().eq('user_id', userId).eq('id', id);
+  const { error } = await supabase
+    .from("income")
+    .delete()
+    .eq("user_id", userId)
+    .eq("id", id);
 
   if (error) throw error;
 }
 
-export async function getExpenses(userId: string, month?: string): Promise<Expense[]> {
+async function getAccessibleBudgetCategory(
+  userId: string,
+  categoryId: string,
+): Promise<BudgetCategory> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("budget_categories")
+    .select(
+      "id, user_id, slug, spanish_name, english_name, pillar, color, is_default, created_at, updated_at",
+    )
+    .eq("id", categoryId)
+    .or(`user_id.is.null,user_id.eq.${userId}`)
+    .single();
+
+  if (error) throw error;
+  if (!data) throw new Error("Selecciona una categoría válida");
+  return data as BudgetCategory;
+}
+
+export async function getExpenses(
+  userId: string,
+  month?: string,
+): Promise<Expense[]> {
   const supabase = await createSupabaseServerClient();
   const { start, end } = getMonthRange(month);
-  
+
   const { data, error } = await supabase
-    .from('expenses')
-    .select('*')
-    .eq('user_id', userId)
-    .gte('spent_at', start)
-    .lte('spent_at', end)
-    .order('spent_at', { ascending: false });
+    .from("expenses")
+    .select(EXPENSE_WITH_CATEGORY_SELECT)
+    .eq("user_id", userId)
+    .gte("spent_at", start)
+    .lte("spent_at", end)
+    .order("spent_at", { ascending: false });
 
   if (error) throw error;
-  return data || [];
+  return ((data || []) as ExpenseRow[]).map(mapExpenseRow);
 }
 
-export async function createExpense(userId: string, input: CreateExpenseInput): Promise<Expense | Expense[]> {
+export async function getExpense(
+  userId: string,
+  id: string,
+): Promise<Expense | null> {
   const supabase = await createSupabaseServerClient();
-  const installmentCount = input.is_installment ? input.installment_count : null;
+
+  const { data, error } = await supabase
+    .from("expenses")
+    .select(EXPENSE_WITH_CATEGORY_SELECT)
+    .eq("user_id", userId)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return null;
+
+  return mapExpenseRow(data as ExpenseRow);
+}
+
+export async function createExpense(
+  userId: string,
+  input: CreateExpenseInput,
+): Promise<Expense | Expense[]> {
+  const supabase = await createSupabaseServerClient();
+  const installmentCount = input.is_installment
+    ? input.installment_count
+    : null;
+  const category = await getAccessibleBudgetCategory(userId, input.category_id);
 
   if (installmentCount && installmentCount >= 2) {
     const groupId = crypto.randomUUID();
@@ -137,30 +304,30 @@ export async function createExpense(userId: string, input: CreateExpenseInput): 
       groupId,
       description: input.description,
       amount: input.amount,
-      category: input.category,
+      categoryId: category.id,
       spentAt: toDate(input.spent_at),
       notes: input.notes,
       installmentCount,
     });
 
     const { data, error } = await supabase
-      .from('expenses')
+      .from("expenses")
       .insert(rows)
-      .select()
-      .order('installment_number', { ascending: true });
+      .select(EXPENSE_WITH_CATEGORY_SELECT)
+      .order("installment_number", { ascending: true });
 
     if (error) throw error;
-    if (!data) throw new Error('Failed to create installment expense');
-    return data;
+    if (!data) throw new Error("Failed to create installment expense");
+    return ((data || []) as ExpenseRow[]).map(mapExpenseRow);
   }
 
   const { data, error } = await supabase
-    .from('expenses')
+    .from("expenses")
     .insert({
       user_id: userId,
       description: input.description,
       amount: input.amount,
-      category: input.category,
+      category_id: category.id,
       spent_at: toDate(input.spent_at).toISOString().slice(0, 10),
       notes: input.notes || null,
       installment_group_id: null,
@@ -170,12 +337,12 @@ export async function createExpense(userId: string, input: CreateExpenseInput): 
       installment_start_date: null,
       installment_end_date: null,
     })
-    .select()
+    .select(EXPENSE_WITH_CATEGORY_SELECT)
     .single();
 
   if (error) throw error;
-  if (!data) throw new Error('Failed to create expense');
-  return data;
+  if (!data) throw new Error("Failed to create expense");
+  return mapExpenseRow(data as ExpenseRow);
 }
 
 export async function updateExpense(
@@ -187,56 +354,133 @@ export async function updateExpense(
   const updateData: Record<string, unknown> = { ...input };
   delete updateData.is_installment;
   delete updateData.installment_count;
+
+  if (input.category_id) {
+    const category = await getAccessibleBudgetCategory(
+      userId,
+      input.category_id,
+    );
+    updateData.category_id = category.id;
+  } else {
+    delete updateData.category_id;
+  }
+
   if (input.spent_at) {
     updateData.spent_at = toDate(input.spent_at).toISOString().slice(0, 10);
   }
 
+  if (Object.prototype.hasOwnProperty.call(input, "notes")) {
+    updateData.notes = input.notes || null;
+  }
+
+  const { data: target, error: targetError } = await supabase
+    .from("expenses")
+    .select("id, installment_group_id, installment_total")
+    .eq("user_id", userId)
+    .eq("id", id)
+    .single();
+
+  if (targetError) throw targetError;
+  if (!target) throw new Error("Expense not found");
+
+  if (target.installment_group_id) {
+    const seriesUpdateData: Record<string, unknown> = { ...updateData };
+    delete seriesUpdateData.spent_at;
+    delete seriesUpdateData.installment_group_id;
+    delete seriesUpdateData.installment_number;
+    delete seriesUpdateData.installment_total;
+    delete seriesUpdateData.installment_start_date;
+    delete seriesUpdateData.installment_end_date;
+
+    if (input.amount && target.installment_total) {
+      seriesUpdateData.installment_total_amount =
+        Math.round(
+          Number(input.amount) * Number(target.installment_total) * 100,
+        ) / 100;
+    }
+
+    if (Object.keys(seriesUpdateData).length > 0) {
+      const { error } = await supabase
+        .from("expenses")
+        .update(seriesUpdateData)
+        .eq("user_id", userId)
+        .eq("installment_group_id", target.installment_group_id);
+
+      if (error) throw error;
+    }
+
+    if (input.spent_at) {
+      const { error } = await supabase
+        .from("expenses")
+        .update({ spent_at: updateData.spent_at })
+        .eq("user_id", userId)
+        .eq("id", id);
+
+      if (error) throw error;
+    }
+
+    const { data, error } = await supabase
+      .from("expenses")
+      .select(EXPENSE_WITH_CATEGORY_SELECT)
+      .eq("user_id", userId)
+      .eq("id", id)
+      .single();
+
+    if (error) throw error;
+    if (!data) throw new Error("Expense not found");
+    return mapExpenseRow(data as ExpenseRow);
+  }
+
   const { data, error } = await supabase
-    .from('expenses')
+    .from("expenses")
     .update(updateData)
-    .eq('user_id', userId)
-    .eq('id', id)
-    .select()
+    .eq("user_id", userId)
+    .eq("id", id)
+    .select(EXPENSE_WITH_CATEGORY_SELECT)
     .single();
 
   if (error) throw error;
-  if (!data) throw new Error('Expense not found');
-  return data;
+  if (!data) throw new Error("Expense not found");
+  return mapExpenseRow(data as ExpenseRow);
 }
 
-export async function deleteExpense(userId: string, id: string, scope: DeleteExpenseScope = 'single'): Promise<DeleteExpenseResult> {
+export async function deleteExpense(
+  userId: string,
+  id: string,
+  scope: DeleteExpenseScope = "single",
+): Promise<DeleteExpenseResult> {
   const supabase = await createSupabaseServerClient();
 
-  if (scope === 'series') {
+  if (scope === "series") {
     const { data: target, error: targetError } = await supabase
-      .from('expenses')
-      .select('installment_group_id')
-      .eq('user_id', userId)
-      .eq('id', id)
+      .from("expenses")
+      .select("installment_group_id")
+      .eq("user_id", userId)
+      .eq("id", id)
       .single();
 
     if (targetError) throw targetError;
     if (!target?.installment_group_id) {
-      throw new Error('Expense installment series not found');
+      throw new Error("Expense installment series not found");
     }
 
     const { data, error } = await supabase
-      .from('expenses')
+      .from("expenses")
       .delete()
-      .eq('user_id', userId)
-      .eq('installment_group_id', target.installment_group_id)
-      .select('id');
+      .eq("user_id", userId)
+      .eq("installment_group_id", target.installment_group_id)
+      .select("id");
 
     if (error) throw error;
     return { success: true, deleted_count: data?.length ?? 0, scope };
   }
 
   const { data, error } = await supabase
-    .from('expenses')
+    .from("expenses")
     .delete()
-    .eq('user_id', userId)
-    .eq('id', id)
-    .select('id');
+    .eq("user_id", userId)
+    .eq("id", id)
+    .select("id");
 
   if (error) throw error;
   return { success: true, deleted_count: data?.length ?? 0, scope };
@@ -245,9 +489,9 @@ export async function deleteExpense(userId: string, id: string, scope: DeleteExp
 export async function getBudgetLimits(userId: string): Promise<BudgetLimit[]> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
-    .from('budget_limits')
-    .select('*')
-    .eq('user_id', userId);
+    .from("budget_limits")
+    .select("*")
+    .eq("user_id", userId);
 
   if (error) throw error;
   return data || [];
@@ -260,69 +504,346 @@ export async function setBudgetLimit(
 ): Promise<BudgetLimit> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
-    .from('budget_limits')
+    .from("budget_limits")
     .upsert({ user_id: userId, category, monthly_limit: limit })
     .select()
     .single();
 
   if (error) throw error;
-  if (!data) throw new Error('Failed to set budget limit');
+  if (!data) throw new Error("Failed to set budget limit");
   return data;
 }
 
-export async function getBudgetSummary(userId: string, month?: string): Promise<BudgetSummary> {
+export async function getPillarAllocation(
+  userId: string,
+): Promise<PillarAllocation | null> {
   const supabase = await createSupabaseServerClient();
-  const { start, end } = getMonthRange(month);
-  
-  const [income, expenses, limits] = await Promise.all([
-    supabase.from('income').select('amount').eq('user_id', userId).gte('received_at', start).lte('received_at', end),
-    supabase.from('expenses').select('*').eq('user_id', userId).gte('spent_at', start).lte('spent_at', end),
-    supabase.from('budget_limits').select('*').eq('user_id', userId),
+
+  const { data, error } = await supabase
+    .from("budget_pillar_allocations")
+    .select(
+      "id, necessary_percentage, investments_percentage, savings_percentage, leisure_percentage, created_at, updated_at",
+    )
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data as PillarAllocation | null;
+}
+
+export async function upsertPillarAllocation(
+  userId: string,
+  input: PillarAllocationInput,
+): Promise<PillarAllocation> {
+  const supabase = await createSupabaseServerClient();
+
+  const { data, error } = await supabase
+    .from("budget_pillar_allocations")
+    .upsert(
+      {
+        user_id: userId,
+        necessary_percentage: input.necessary_percentage,
+        investments_percentage: input.investments_percentage,
+        savings_percentage: input.savings_percentage,
+        leisure_percentage: input.leisure_percentage,
+      },
+      { onConflict: "user_id" },
+    )
+    .select(
+      "id, necessary_percentage, investments_percentage, savings_percentage, leisure_percentage, created_at, updated_at",
+    )
+    .single();
+
+  if (error) throw error;
+  if (!data) throw new Error("Failed to save pillar allocation");
+  return data as PillarAllocation;
+}
+
+export async function getBudgetCategoryCatalog(userId: string) {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("budget_categories")
+    .select(
+      "id, user_id, slug, spanish_name, english_name, pillar, color, is_default, created_at, updated_at",
+    )
+    .or(`user_id.is.null,user_id.eq.${userId}`)
+    .order("is_default", { ascending: false })
+    .order("pillar", { ascending: true })
+    .order("spanish_name", { ascending: true });
+
+  if (error) throw error;
+
+  return {
+    pillars: getBudgetPillars(),
+    categories: (data || []) as BudgetCategory[],
+  };
+}
+
+export async function getExpenseCategoryMigrationPreview(
+  userId: string,
+  month?: string,
+): Promise<ExpenseCategoryMigrationPreview> {
+  const supabase = await createSupabaseServerClient();
+  const monthRange = month ? getMonthRange(month) : null;
+
+  let expensesQuery = supabase
+    .from("expenses")
+    .select(
+      "id, description, amount, spent_at, category, notes, installment_group_id",
+    )
+    .eq("user_id", userId)
+    .is("category_id", null)
+    .not("category", "is", null)
+    .order("spent_at", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (monthRange) {
+    expensesQuery = expensesQuery
+      .gte("spent_at", monthRange.start)
+      .lte("spent_at", monthRange.end);
+  }
+
+  const [categoriesResult, expensesResult] = await Promise.all([
+    supabase
+      .from("budget_categories")
+      .select(
+        "id, user_id, slug, spanish_name, english_name, pillar, color, is_default, created_at, updated_at",
+      )
+      .or(`user_id.is.null,user_id.eq.${userId}`)
+      .order("is_default", { ascending: false })
+      .order("pillar", { ascending: true })
+      .order("spanish_name", { ascending: true }),
+    expensesQuery,
   ]);
 
-  const totalIncome = (income.data || []).reduce((sum: number, i: { amount: number }) => sum + Number(i.amount), 0);
-  const totalExpenses = (expenses.data || []).reduce((sum: number, e: { amount: number }) => sum + Number(e.amount), 0);
-  const balance = totalIncome - totalExpenses;
+  if (categoriesResult.error) throw categoriesResult.error;
+  if (expensesResult.error) throw expensesResult.error;
 
-  const expensesByCategory: Record<string, number> = {};
-  for (const expense of expenses.data || []) {
-    expensesByCategory[expense.category] = (expensesByCategory[expense.category] || 0) + Number(expense.amount);
+  const categories = (categoriesResult.data || []) as BudgetCategory[];
+  const expenses = ((expensesResult.data || []) as LegacyExpenseCategoryRow[])
+    .map((expense) => {
+      const legacyCategory = expense.category?.trim();
+      if (!legacyCategory) return null;
+
+      return {
+        id: expense.id,
+        description: expense.description,
+        amount: Number(expense.amount),
+        spent_at: expense.spent_at,
+        legacy_category: legacyCategory,
+        notes: expense.notes,
+        installment_group_id: expense.installment_group_id,
+        suggested_category_id: getSuggestedBudgetCategoryId(
+          legacyCategory,
+          categories,
+        ),
+      };
+    })
+    .filter((expense) => expense !== null);
+
+  return { expenses, categories };
+}
+
+export async function applyExpenseCategoryMigration(
+  userId: string,
+  mappings: ExpenseCategoryMigrationMapping[],
+): Promise<ExpenseCategoryMigrationResult> {
+  const supabase = await createSupabaseServerClient();
+  const mappingsByExpenseId = new Map<string, string>();
+
+  for (const mapping of mappings) {
+    if (mapping.expense_id) {
+      mappingsByExpenseId.set(mapping.expense_id, mapping.category_id);
+    }
   }
 
-  const limitByCategory: Record<string, number> = {};
-  for (const limit of limits.data || []) {
-    limitByCategory[limit.category] = Number(limit.monthly_limit);
+  const normalizedMappings = Array.from(mappingsByExpenseId.entries()).map(
+    ([expense_id, category_id]) => ({ expense_id, category_id }),
+  );
+
+  if (normalizedMappings.length === 0) {
+    return { updated_count: 0, mappings_applied: 0 };
   }
 
-  const allCategories = new Set([...Object.keys(expensesByCategory), ...Object.keys(limitByCategory)]);
+  const categoryIds = Array.from(
+    new Set(normalizedMappings.map((mapping) => mapping.category_id)),
+  );
+  const { data: accessibleCategories, error: categoryError } = await supabase
+    .from("budget_categories")
+    .select("id")
+    .in("id", categoryIds)
+    .or(`user_id.is.null,user_id.eq.${userId}`);
 
-  const categories: CategorySummary[] = Array.from(allCategories).map((category) => {
-    const spent = expensesByCategory[category] || 0;
-    const limit = limitByCategory[category] || null;
-    const percentage = limit ? (spent / limit) * 100 : null;
+  if (categoryError) throw categoryError;
 
-    let status: 'ok' | 'warning' | 'exceeded' = 'ok';
-    if (limit) {
-      if (spent >= limit) {
-        status = 'exceeded';
-      } else if (spent >= limit * 0.8) {
-        status = 'warning';
-      }
+  const accessibleCategoryIds = new Set(
+    (accessibleCategories || []).map((category) => category.id),
+  );
+
+  if (accessibleCategoryIds.size !== categoryIds.length) {
+    throw new Error("Selecciona categorías válidas para continuar");
+  }
+
+  const expenseIds = normalizedMappings.map((mapping) => mapping.expense_id);
+  const { data: targetExpenses, error: targetError } = await supabase
+    .from("expenses")
+    .select("id, installment_group_id")
+    .eq("user_id", userId)
+    .in("id", expenseIds);
+
+  if (targetError) throw targetError;
+
+  const targetByExpenseId = new Map(
+    (targetExpenses || []).map((expense) => [expense.id, expense]),
+  );
+  const scopedMappings = new Map<
+    string,
+    {
+      category_id: string;
+      expense_id?: string;
+      installment_group_id?: string;
+    }
+  >();
+
+  for (const mapping of normalizedMappings) {
+    const target = targetByExpenseId.get(mapping.expense_id);
+    if (!target) continue;
+
+    const scopeKey = target.installment_group_id
+      ? `installment:${target.installment_group_id}`
+      : `expense:${mapping.expense_id}`;
+    const existing = scopedMappings.get(scopeKey);
+
+    if (existing && existing.category_id !== mapping.category_id) {
+      throw new Error(
+        "Una misma compra en cuotas no puede migrarse a categorías distintas",
+      );
     }
 
-    return {
-      category,
-      spent,
-      limit,
-      percentage,
-      status,
-    };
+    scopedMappings.set(scopeKey, {
+      category_id: mapping.category_id,
+      expense_id: target.installment_group_id ? undefined : mapping.expense_id,
+      installment_group_id: target.installment_group_id ?? undefined,
+    });
+  }
+
+  const results = await Promise.all(
+    Array.from(scopedMappings.values()).map((mapping) => {
+      const query = supabase
+        .from("expenses")
+        .update({ category_id: mapping.category_id })
+        .eq("user_id", userId);
+
+      if (mapping.installment_group_id) {
+        return query
+          .eq("installment_group_id", mapping.installment_group_id)
+          .select("id");
+      }
+
+      return query
+        .is("category_id", null)
+        .eq("id", mapping.expense_id)
+        .select("id");
+    }),
+  );
+
+  let updatedCount = 0;
+
+  for (const result of results) {
+    if (result.error) throw result.error;
+    updatedCount += result.data?.length ?? 0;
+  }
+
+  return {
+    updated_count: updatedCount,
+    mappings_applied: normalizedMappings.length,
+  };
+}
+
+export async function getBudgetSummary(
+  userId: string,
+  month?: string,
+): Promise<BudgetSummary> {
+  const supabase = await createSupabaseServerClient();
+  const { start, end, month: selectedMonth } = getMonthRange(month);
+
+  const [income, expenses, limits, allocation] = await Promise.all([
+    supabase
+      .from("income")
+      .select("amount")
+      .eq("user_id", userId)
+      .gte("received_at", start)
+      .lte("received_at", end),
+    supabase
+      .from("expenses")
+      .select(
+        `amount, category_id, category:budget_categories!expenses_category_id_fkey(id, user_id, slug, spanish_name, english_name, pillar, color, is_default, created_at, updated_at)`,
+      )
+      .eq("user_id", userId)
+      .gte("spent_at", start)
+      .lte("spent_at", end),
+    supabase.from("budget_limits").select("*").eq("user_id", userId),
+    supabase
+      .from("budget_pillar_allocations")
+      .select(
+        "id, necessary_percentage, investments_percentage, savings_percentage, leisure_percentage, created_at, updated_at",
+      )
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
+
+  if (income.error) throw income.error;
+  if (expenses.error) throw expenses.error;
+  if (limits.error) throw limits.error;
+  if (allocation.error) throw allocation.error;
+
+  const totalIncome = (income.data || []).reduce(
+    (sum: number, i: { amount: number }) => sum + Number(i.amount),
+    0,
+  );
+  const totalExpenses = (expenses.data || []).reduce(
+    (sum: number, e: { amount: number }) => sum + Number(e.amount),
+    0,
+  );
+  const balance = totalIncome - totalExpenses;
+  const savedAllocation = allocation.data as PillarAllocation | null;
+  const { categories, pillars } = buildCategoryAndPillarSummaries({
+    expenses: (
+      (expenses.data || []) as Array<{
+        amount: number;
+        category_id: string;
+        category: BudgetCategory | BudgetCategory[] | null;
+      }>
+    ).map((expense) => {
+      const category = Array.isArray(expense.category)
+        ? expense.category[0]
+        : expense.category;
+      if (!category) {
+        throw new Error(
+          `Expense category not found for category_id ${expense.category_id}`,
+        );
+      }
+
+      return {
+        amount: Number(expense.amount),
+        category,
+      };
+    }),
+    limits: (limits.data || []).map((limit) => ({
+      category: limit.category,
+      monthly_limit: Number(limit.monthly_limit),
+    })),
+    allocation: savedAllocation,
+    totalIncome,
   });
 
   return {
+    month: selectedMonth,
     total_income: totalIncome,
     total_expenses: totalExpenses,
     balance,
+    allocation: savedAllocation,
+    pillars,
     categories,
   };
 }

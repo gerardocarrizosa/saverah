@@ -5,7 +5,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { createExpenseSchema } from '@/lib/validations/budget.schemas';
 import { useBudget } from '@/hooks/useBudget';
-import { EXPENSE_CATEGORIES, DEFAULT_CURRENCY } from '@/config/constants';
+import { useBudgetCategories } from '@/hooks/useBudgetCategories';
+import { DEFAULT_CURRENCY } from '@/config/constants';
 import type { Expense } from '@/types/budget.types';
 import {
   FileText,
@@ -29,7 +30,7 @@ interface ExpenseFormProps {
 
 interface ExpenseFormValues {
   description: string;
-  category: string;
+  category_id: string;
   amount: number;
   spent_at: string;
   notes: string;
@@ -37,7 +38,7 @@ interface ExpenseFormValues {
 
 const initialValues: ExpenseFormValues = {
   description: '',
-  category: '',
+  category_id: '',
   amount: 0,
   spent_at: new Date().toISOString().split('T')[0],
   notes: '',
@@ -45,6 +46,7 @@ const initialValues: ExpenseFormValues = {
 
 export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormProps) {
   const { addExpense, updateExpense } = useBudget();
+  const { pillars, categories, loading: categoriesLoading } = useBudgetCategories();
   const [error, setError] = useState<string | null>(null);
 
   const isEditing = !!editExpense;
@@ -52,7 +54,7 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
   const formInitialValues = isEditing
     ? {
         description: editExpense.description,
-        category: editExpense.category,
+        category_id: editExpense.category_id,
         amount: editExpense.amount,
         spent_at: editExpense.spent_at,
         notes: editExpense.notes || '',
@@ -70,7 +72,7 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
           if (isEditing && editExpense) {
             await updateExpense(editExpense.id, {
               description: values.description,
-              category: values.category,
+              category_id: values.category_id,
               amount: values.amount,
               spent_at: values.spent_at,
               notes: values.notes || undefined,
@@ -78,7 +80,7 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
           } else {
             await addExpense({
               description: values.description,
-              category: values.category,
+              category_id: values.category_id,
               amount: values.amount,
               spent_at: values.spent_at,
               notes: values.notes || undefined,
@@ -86,16 +88,14 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
             resetForm();
           }
 
-          if (onSuccess) {
-            onSuccess();
-          }
+          onSuccess?.();
         } catch (err: unknown) {
           setError(
             err instanceof Error
               ? err.message
               : isEditing
-              ? 'Error al actualizar el gasto'
-              : 'Error al registrar el gasto'
+                ? 'Error al actualizar el gasto'
+                : 'Error al registrar el gasto',
           );
         } finally {
           setSubmitting(false);
@@ -123,11 +123,7 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
               placeholder="Ej: Compra en supermercado"
               disabled={isSubmitting}
             />
-            <ErrorMessage
-              name="description"
-              component="div"
-              className="text-error text-sm"
-            />
+            <ErrorMessage name="description" component="div" className="text-error text-sm" />
           </div>
 
           <div className="space-y-2">
@@ -136,23 +132,23 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
               Categoría
             </label>
             <Field
-              name="category"
+              name="category_id"
               as="select"
               className="w-full bg-base-200 rounded-xl border-none px-4 py-3 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
-              disabled={isSubmitting}
+              disabled={isSubmitting || categoriesLoading}
             >
               <option value="">Selecciona una categoría</option>
-              {EXPENSE_CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
+              {pillars.map((pillar) => (
+                <optgroup key={pillar.slug} label={pillar.spanish_name}>
+                  {categories.filter((category) => category.pillar === pillar.slug).map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.spanish_name}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </Field>
-            <ErrorMessage
-              name="category"
-              component="div"
-              className="text-error text-sm"
-            />
+            <ErrorMessage name="category_id" component="div" className="text-error text-sm" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -170,11 +166,7 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
                 placeholder="0.00"
                 disabled={isSubmitting}
               />
-              <ErrorMessage
-                name="amount"
-                component="div"
-                className="text-error text-sm"
-              />
+              <ErrorMessage name="amount" component="div" className="text-error text-sm" />
             </div>
 
             <div className="space-y-2">
@@ -188,11 +180,7 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
                 className="w-full bg-base-200 rounded-xl border-none px-4 py-3 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
                 disabled={isSubmitting}
               />
-              <ErrorMessage
-                name="spent_at"
-                component="div"
-                className="text-error text-sm"
-              />
+              <ErrorMessage name="spent_at" component="div" className="text-error text-sm" />
             </div>
           </div>
 
@@ -209,14 +197,8 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
               disabled={isSubmitting}
             />
             <div className="flex justify-between">
-              <ErrorMessage
-                name="notes"
-                component="span"
-                className="text-error text-sm"
-              />
-              <span className="text-xs text-base-content/40">
-                {values.notes?.length || 0}/500
-              </span>
+              <ErrorMessage name="notes" component="span" className="text-error text-sm" />
+              <span className="text-xs text-base-content/40">{values.notes?.length || 0}/500</span>
             </div>
           </div>
 
@@ -237,17 +219,8 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
                   disabled={isSubmitting}
                   className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 bg-primary/10 text-primary rounded-full text-sm font-bold hover:bg-primary/20 transition-colors disabled:opacity-50"
                 >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Actualizando...
-                    </>
-                  ) : (
-                    <>
-                      <Pencil className="w-4 h-4" />
-                      Actualizar
-                    </>
-                  )}
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Pencil className="w-4 h-4" />}
+                  {isSubmitting ? 'Actualizando...' : 'Actualizar'}
                 </button>
               </>
             ) : (
@@ -264,17 +237,8 @@ export function ExpenseForm({ onSuccess, onCancel, editExpense }: ExpenseFormPro
                   disabled={isSubmitting}
                   className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 bg-accent/10 text-accent rounded-full text-sm font-bold hover:bg-accent/20 transition-colors disabled:opacity-50"
                 >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Guardando...
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-4 h-4" />
-                      Registrar
-                    </>
-                  )}
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                  {isSubmitting ? 'Guardando...' : 'Registrar'}
                 </button>
               </>
             )}

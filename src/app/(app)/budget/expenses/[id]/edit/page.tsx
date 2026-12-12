@@ -1,6 +1,7 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { redirect, notFound } from 'next/navigation';
 import { EditExpenseForm } from '@/components/budget/EditExpenseForm';
+import { getExpense } from '@/lib/api/budget';
 
 interface EditExpensePageProps {
   params: Promise<{
@@ -20,15 +21,9 @@ export default async function EditExpensePage({ params }: EditExpensePageProps) 
     redirect('/login');
   }
 
-  // Fetch the expense
-  const { data: expense, error } = await supabase
-    .from('expenses')
-    .select('*')
-    .eq('id', id)
-    .eq('user_id', user.id)
-    .single();
+  const expense = await getExpense(user.id, id);
 
-  if (error || !expense) {
+  if (!expense) {
     notFound();
   }
 
