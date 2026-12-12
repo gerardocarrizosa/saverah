@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import {
   getPillarAllocation,
-  isMonthFormatError,
   upsertPillarAllocation,
 } from '@/lib/api/budget';
 import { pillarAllocationSchema } from '@/lib/validations/budget.schemas';
@@ -16,7 +15,7 @@ function formatValidationError(error: unknown): string[] {
   return [error instanceof Error ? error.message : 'Datos inválidos'];
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
     const {
@@ -28,15 +27,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const month = req.nextUrl.searchParams.get('month') || undefined;
-    const allocation = await getPillarAllocation(user.id, month);
+    const allocation = await getPillarAllocation(user.id);
 
     return NextResponse.json({ data: allocation });
   } catch (err) {
-    if (isMonthFormatError(err)) {
-      return NextResponse.json({ error: 'El mes debe tener formato YYYY-MM' }, { status: 422 });
-    }
-
     console.error('[API Error]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

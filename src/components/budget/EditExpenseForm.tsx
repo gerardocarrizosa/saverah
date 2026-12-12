@@ -87,7 +87,7 @@ export function EditExpenseForm({ expense }: EditExpenseFormProps) {
             </span>
           </div>
           <p className="mt-4 text-xs text-base-content/50">
-            En esta versión, la edición modifica solo esta cuota. Para cambiar toda la serie, elimina la compra completa y vuelve a registrarla.
+            La descripción, categoría, monto y notas se aplicarán a toda la compra en cuotas. La fecha se mantiene por cuota para no romper el calendario.
           </p>
         </section>
       )}
@@ -207,13 +207,18 @@ export function EditExpenseForm({ expense }: EditExpenseFormProps) {
                   name="spent_at"
                   type="date"
                   className="w-full bg-base-200 rounded-xl border-none px-4 py-3 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || Boolean(installmentDetails)}
                 />
                 <ErrorMessage
                   name="spent_at"
                   component="div"
                   className="text-error text-sm"
                 />
+                {installmentDetails && (
+                  <p className="text-xs text-base-content/40">
+                    La fecha se conserva individualmente en cada cuota.
+                  </p>
+                )}
               </div>
             </div>
 

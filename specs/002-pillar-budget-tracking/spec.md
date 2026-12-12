@@ -10,20 +10,20 @@
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Save monthly pillar percentages (Priority: P1)
+### User Story 1 - Save persistent pillar percentages (Priority: P1)
 
-As an authenticated user, I want to define the percentage of my monthly budget assigned to each of the four pillars — gastos necesarios, inversiones, ahorros, and ocio — so that my budget reflects my personal financial strategy for each month.
+As an authenticated user, I want to define the percentage of my budget assigned to each of the four pillars — gastos necesarios, inversiones, ahorros, and ocio — so that my budget reflects my personal financial strategy across months until I decide to change it.
 
 **Why this priority**: The pillar percentages are the foundation for measuring whether monthly spending aligns with the user's intended financial allocation.
 
-**Independent Test**: Can be fully tested by setting percentages for a month, saving them, leaving and returning to the budget area, and confirming the same percentages are displayed for that month.
+**Independent Test**: Can be fully tested by setting percentages, saving them, leaving and returning to the budget area, and confirming the same percentages are displayed across selected months.
 
 **Acceptance Scenarios**:
 
-1. **Given** a user is viewing a month with no saved pillar percentages, **When** they enter percentages for the four pillars that total 100% and save, **Then** the system stores the monthly allocation and shows it as the active allocation for that month.
-2. **Given** a user has saved pillar percentages for a month, **When** they update one or more percentages and save a valid total, **Then** the system replaces the prior allocation for that month with the new values.
+1. **Given** a user has no saved pillar percentages, **When** they enter percentages for the four pillars that total 100% and save, **Then** the system stores one persistent allocation and shows it as the active allocation for every selected month.
+2. **Given** a user has saved pillar percentages, **When** they update one or more percentages and save a valid total, **Then** the system replaces the prior allocation globally for future budget summaries.
 3. **Given** a user enters percentages that do not total 100%, **When** they attempt to save, **Then** the system prevents saving and explains in Spanish that the total must equal 100%.
-4. **Given** a user switches between months, **When** each month has different saved percentages, **Then** the system displays the percentages belonging to the selected month only.
+4. **Given** a user switches between months, **When** a pillar allocation has been saved, **Then** the system displays the same saved percentages for each selected month while recalculating targets from that month's income.
 
 ---
 
@@ -65,8 +65,8 @@ As an authenticated user, I want the budget categories to include the complete d
 
 - A user attempts to save negative percentages, percentages above 100%, blank percentages, or non-numeric values.
 - The four pillar percentages contain decimals and visually appear rounded, but the saved values must still total exactly 100% according to the system's accepted precision.
-- A month has saved pillar percentages but no recorded income; the system can show saved percentages and spending totals, while target monetary amounts are unavailable or shown as zero based on the user's existing budget conventions.
-- A month has income but no saved pillar percentages; the system prompts the user to create a monthly allocation before showing target comparisons.
+- A selected month has saved pillar percentages but no recorded income; the system can show saved percentages and spending totals, while target monetary amounts are unavailable or shown as zero based on the user's existing budget conventions.
+- A selected month has income but no saved pillar percentages exist for the user; the system prompts the user to create a persistent allocation before showing target comparisons.
 - A user records a refund, correction, or negative expense; category and pillar totals must reflect the adjusted amount consistently.
 - Expenses near month boundaries must be counted in the month that matches the expense date shown to the user.
 - Duplicate category names in different languages must not create duplicate category choices; each default category is identified by a unique category meaning and slug.
@@ -76,17 +76,17 @@ As an authenticated user, I want the budget categories to include the complete d
 
 ### Functional Requirements
 
-- **FR-001**: Users MUST be able to save one monthly allocation containing exactly four pillars: necessary expenses, investments, savings, and leisure.
-- **FR-002**: Each monthly allocation MUST store a percentage for every pillar.
-- **FR-003**: The system MUST require the four pillar percentages for a month to total 100% before the allocation can be saved.
+- **FR-001**: Users MUST be able to save one persistent allocation containing exactly four pillars: necessary expenses, investments, savings, and leisure.
+- **FR-002**: Each persistent allocation MUST store a percentage for every pillar.
+- **FR-003**: The system MUST require the four pillar percentages to total 100% before the allocation can be saved.
 - **FR-004**: The system MUST reject blank, negative, non-numeric, or greater-than-100 percentage values for any pillar.
-- **FR-005**: Users MUST be able to view and update the saved pillar percentages for any selected month.
-- **FR-006**: Monthly allocation changes MUST apply only to the selected month and MUST NOT silently change allocations saved for other months.
+- **FR-005**: Users MUST be able to view and update their saved pillar percentages from any selected month.
+- **FR-006**: Allocation changes MUST persist as the user's single active allocation and apply to all month summaries until changed again.
 - **FR-007**: The system MUST associate every default budget category with exactly one of the four pillars.
 - **FR-008**: Users MUST be able to assign an expense to one category from the default category catalog.
 - **FR-009**: The system MUST calculate monthly spending totals per category using expenses dated within the selected month.
 - **FR-010**: The system MUST calculate monthly spending totals per pillar by summing spending from all categories assigned to each pillar.
-- **FR-011**: When monthly income is available, the system MUST calculate each pillar's target monetary amount from that month's saved percentage allocation.
+- **FR-011**: When monthly income is available, the system MUST calculate each pillar's target monetary amount from the user's saved percentage allocation.
 - **FR-012**: When target monetary amounts are available, the system MUST show each pillar's actual spending, remaining amount or over-budget amount, and percentage of target used.
 - **FR-013**: The system MUST show category-level spending beneath or within the associated pillar so users can understand what contributes to each pillar total.
 - **FR-014**: The system MUST preserve existing expenses and historical category values during the category catalog update.
@@ -136,18 +136,18 @@ As an authenticated user, I want the budget categories to include the complete d
 
 ### Key Entities *(include if feature involves data)*
 
-- **Monthly Pillar Allocation**: The user's saved budget percentage plan for a specific calendar month. It contains four pillar percentages that together define how the user intends to distribute that month's budget.
+- **Pillar Allocation**: The user's saved budget percentage plan. It contains four pillar percentages that together define how the user intends to distribute their budget and persists across months until updated.
 - **Budget Pillar**: One of the four top-level financial groups: necessary expenses, investments, savings, and leisure. Each pillar has a Spanish display label and contains one or more categories.
 - **Budget Category**: A selectable classification for an expense. Each category has a unique slug, Spanish name, English reference name, display color, and exactly one parent pillar.
 - **Expense**: A recorded spending entry with an amount, date, and category. Expenses determine category and pillar spending totals for the month matching the expense date.
-- **Monthly Budget Summary**: A month-specific view that compares saved pillar allocation targets against actual spending, with category breakdowns under each pillar.
+- **Monthly Budget Summary**: A month-specific view that applies the user's persistent pillar allocation to selected-month income and compares targets against actual spending, with category breakdowns under each pillar.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: A user can save or update a complete monthly four-pillar allocation in under 2 minutes.
-- **SC-002**: 100% of saved monthly allocations contain all four pillars and total exactly 100%.
+- **SC-001**: A user can save or update a complete persistent four-pillar allocation in under 2 minutes.
+- **SC-002**: 100% of saved allocations contain all four pillars and total exactly 100%.
 - **SC-003**: 100% of expenses assigned to default categories are included in the correct category and pillar totals for the selected month.
 - **SC-004**: The monthly budget summary shows pillar totals and category breakdowns for a selected month in under 2 seconds for a user with up to 1,000 expense records in that month.
 - **SC-005**: A user can identify whether each pillar is under or over its monthly target within 10 seconds of opening the monthly budget summary.
@@ -158,9 +158,9 @@ As an authenticated user, I want the budget categories to include the complete d
 ## Assumptions
 
 - The feature is intended for authenticated users managing their own personal budget data.
-- Monthly allocations are based on calendar months.
+- The selected calendar month controls income and expense filtering, not allocation persistence.
 - Pillar percentages are applied to the user's recorded income for the selected month when calculating target monetary amounts.
-- If no income is recorded for a selected month, the system still saves and displays the pillar percentages and spending totals, but does not require target monetary comparisons to be meaningful.
+- If no income is recorded for a selected month, the system still displays the persisted pillar percentages and spending totals, but does not require target monetary comparisons to be meaningful.
 - The four pillars are fixed for this feature: necessary expenses, investments, savings, and leisure.
 - The default category catalog is global and consistent for all users, while expense records remain user-specific.
 - The category slugs provided in the user request are the canonical identifiers for default categories.

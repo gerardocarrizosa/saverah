@@ -27,7 +27,6 @@ Status: `200`
     "balance": 23250,
     "allocation": {
       "id": "e0d4d384-9d62-4a60-8e73-77c0fc6cf892",
-      "month": "2026-12",
       "necessary_percentage": 50,
       "investments_percentage": 15,
       "savings_percentage": 20,
@@ -134,7 +133,7 @@ Status: `200`
 
 ### Missing Allocation Behavior
 
-If no allocation exists for the selected month:
+If no persistent allocation exists for the user:
 
 - `allocation` is `null`.
 - Each pillar returns `percentage`, `target_amount`, `remaining_amount`, and `target_usage_percentage` as `null`.
@@ -152,7 +151,7 @@ If allocation exists but monthly income totals `0`:
 
 ### Pillar Status Rules
 
-- `no-allocation`: no allocation exists for the selected month.
+- `no-allocation`: no persistent allocation exists for the user.
 - `no-income`: allocation exists but target monetary amounts are unavailable because monthly income is zero or missing.
 - `ok`: actual spending is below 80% of target.
 - `warning`: actual spending is greater than or equal to 80% and below 100% of target.

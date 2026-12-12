@@ -4,7 +4,7 @@ import type {
   BudgetPillar,
   BudgetPillarSlug,
   CategorySummary,
-  MonthlyPillarAllocation,
+  PillarAllocation,
   PillarSummary,
 } from '@/types/budget.types';
 
@@ -77,13 +77,13 @@ function roundMoney(value: number): number {
 }
 
 function getAllocationPercentage(
-  allocation: MonthlyPillarAllocation | null,
+  allocation: PillarAllocation | null,
   pillar: BudgetPillarSlug,
 ): number | null {
   if (!allocation) return null;
 
   const key = `${pillar}_percentage` as keyof Pick<
-    MonthlyPillarAllocation,
+    PillarAllocation,
     'necessary_percentage' | 'investments_percentage' | 'savings_percentage' | 'leisure_percentage'
   >;
 
@@ -98,7 +98,7 @@ function getCategoryStatus(spent: number, limit: number | null): 'ok' | 'warning
 }
 
 function getPillarStatus(
-  allocation: MonthlyPillarAllocation | null,
+  allocation: PillarAllocation | null,
   totalIncome: number,
   actual: number,
   target: number | null,
@@ -118,7 +118,7 @@ export function buildCategoryAndPillarSummaries({
 }: {
   expenses: Array<{ amount: number; category: BudgetCategory }>;
   limits: Array<{ category: string; monthly_limit: number }>;
-  allocation: MonthlyPillarAllocation | null;
+  allocation: PillarAllocation | null;
   totalIncome: number;
 }): {
   categories: CategorySummary[];

@@ -19,11 +19,11 @@ npm run dev
 
 Open the local app at the configured `NEXT_PUBLIC_APP_URL`, usually `http://localhost:3000`.
 
-## Scenario 1: Save a valid monthly allocation
+## Scenario 1: Save a valid persistent allocation
 
 1. Sign in as the test user.
 2. Go to `/budget?month=2026-12`.
-3. Open the monthly allocation editor.
+3. Open the pillar allocation editor.
 4. Enter:
    - `Gastos necesarios`: `50`
    - `Inversiones`: `15`
@@ -35,8 +35,8 @@ Open the local app at the configured `NEXT_PUBLIC_APP_URL`, usually `http://loca
 Expected outcome:
 
 - The same four percentages are displayed.
-- `GET /api/budget/pillar-allocations?month=2026-12` returns the saved allocation.
-- No other month displays this allocation unless it was separately saved.
+- `GET /api/budget/pillar-allocations` returns the saved allocation.
+- Other months display the same allocation and recalculate targets from their own monthly income.
 
 ## Scenario 2: Reject invalid allocation totals
 
@@ -48,19 +48,19 @@ Expected outcome:
 
 - The form prevents saving.
 - The user sees Spanish validation: `El total de los porcentajes debe ser exactamente 100%.`
-- `GET /api/budget/pillar-allocations?month=2027-01` still returns `data: null` if no valid allocation existed.
+- `GET /api/budget/pillar-allocations` still returns the previous valid allocation, or `data: null` if no valid allocation existed.
 
-## Scenario 3: Save month-specific allocation updates
+## Scenario 3: Confirm allocation persists across months
 
 1. Save a valid allocation for `/budget?month=2026-12`.
-2. Save a different valid allocation for `/budget?month=2027-01`.
+2. Navigate to `/budget?month=2027-01`.
 3. Return to both months using the month navigation.
 
 Expected outcome:
 
-- Each month shows only its own allocation.
-- Updating January does not change December.
-- API responses are scoped by the `month` query parameter.
+- Both months show the same saved allocation.
+- Updating the allocation from January updates the same allocation shown for December.
+- API responses are not scoped by the `month` query parameter for allocation persistence.
 
 ## Scenario 4: Verify the complete default category catalog
 

@@ -1,23 +1,23 @@
 # Research: Pillar Budget Tracking
 
-## Decision: Persist monthly pillar allocations in a dedicated user-owned table
+## Decision: Persist one user-level pillar allocation in a dedicated user-owned table
 
-**Rationale**: The feature requires each authenticated user to save and update a month-specific allocation with exactly four fixed pillars. A dedicated `budget_pillar_allocations` table with one row per `(user_id, month)` keeps updates simple, makes uniqueness enforceable at the database level, and aligns with Supabase RLS requirements. Storing the four fixed percentages as explicit numeric columns avoids a separate child table and makes total validation straightforward in Yup, API code, and database checks.
-
-**Alternatives considered**:
-
-- Store allocations as JSON in a user settings table. Rejected because it weakens database-level validation and makes month uniqueness and reporting harder.
-- Create one row per pillar per month. Rejected for this fixed four-pillar scope because it adds joins and more write complexity without meaningful flexibility.
-- Reuse `budget_limits`. Rejected because limits are category-scoped monetary thresholds, while this feature needs month-scoped percentage allocations.
-
-## Decision: Represent the selected month as a canonical `YYYY-MM` month key
-
-**Rationale**: Existing budget APIs already use a `month` query parameter in `YYYY-MM` format and derive date ranges through `getMonthRange`. A `month` text column with a strict format check keeps the allocation key aligned with existing API contracts and route behavior. All allocation changes apply only to the selected month, matching FR-006.
+**Rationale**: The feature requires each authenticated user to save and update a persistent allocation with exactly four fixed pillars. A dedicated `budget_pillar_allocations` table with one row per `user_id` keeps updates simple, makes uniqueness enforceable at the database level, and aligns with Supabase RLS requirements. Storing the four fixed percentages as explicit numeric columns avoids a separate child table and makes total validation straightforward in Yup, API code, and database checks.
 
 **Alternatives considered**:
 
-- Store the first day of month as a `date`. Rejected because the API already exposes `YYYY-MM`; using text avoids timezone confusion and maps directly to UI state.
-- Store separate `year` and `month` integers. Rejected because it complicates route contracts and uniqueness without improving the user workflow.
+- Store allocations as JSON in a user settings table. Rejected because it weakens database-level validation and makes ownership/upsert behavior less explicit.
+- Create one row per pillar. Rejected for this fixed four-pillar scope because it adds joins and more write complexity without meaningful flexibility.
+- Reuse `budget_limits`. Rejected because limits are category-scoped monetary thresholds, while this feature needs user-level percentage allocations.
+
+## Decision: Keep selected month as a summary filter, not an allocation key
+
+**Rationale**: Existing budget APIs already use a `month` query parameter in `YYYY-MM` format and derive date ranges through `getMonthRange` for income and expenses. Pillar allocation is not entered per month; it persists for the user until updated and is applied to whichever month is selected in the summary.
+
+**Alternatives considered**:
+
+- Store allocation month as `YYYY-MM`. Rejected because it implies users must enter separate allocations per month.
+- Store separate allocation `year` and `month` integers. Rejected because allocation persistence is user-level, not month-level.
 
 ## Decision: Keep the four budget pillars fixed in application constants
 
@@ -49,7 +49,7 @@
 
 ## Decision: Extend budget summary response with pillar rollups while retaining total income/expenses/balance and category warning compatibility
 
-**Rationale**: Existing UI and contracts already use `GET /api/budget/summary` for monthly totals and category warnings. Extending the response with `allocation`, `pillars`, and richer category metadata avoids a separate client round trip for summary display and preserves current fields for compatibility. Server-side rollups can fetch income, expenses, limits, and allocation in parallel.
+**Rationale**: Existing UI and contracts already use `GET /api/budget/summary` for monthly totals and category warnings. Extending the response with `allocation`, `pillars`, and richer category metadata avoids a separate client round trip for summary display and preserves current fields for compatibility. Server-side rollups can fetch monthly income, monthly expenses, limits, and persistent allocation in parallel.
 
 **Alternatives considered**:
 
@@ -58,7 +58,7 @@
 
 ## Decision: Return unavailable monetary targets as `null`, not zero, when allocation or income is missing
 
-**Rationale**: A zero target implies the user intended to allocate no money. The specification distinguishes between missing income and missing allocation. Returning `null` for `target_amount`, `remaining_amount`, and `target_usage_percentage` when target calculation is unavailable lets the UI show Spanish prompts like “Registra ingresos” or “Crea una asignación mensual” without misleading calculations. Spending totals still display normally.
+**Rationale**: A zero target implies the user intended to allocate no money. The specification distinguishes between missing income and missing allocation. Returning `null` for `target_amount`, `remaining_amount`, and `target_usage_percentage` when target calculation is unavailable lets the UI show Spanish prompts like “Registra ingresos” or “Crea una asignación” without misleading calculations. Spending totals still display normally.
 
 **Alternatives considered**:
 

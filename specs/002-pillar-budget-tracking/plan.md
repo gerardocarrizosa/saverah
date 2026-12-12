@@ -6,7 +6,7 @@
 
 ## Summary
 
-Add month-specific budget allocations for four fixed pillars — necessary expenses, investments, savings, and leisure — and extend the existing budget summary so monthly income, expenses, and categories roll up into pillar target comparisons. The implementation will add a user-owned `budget_pillar_allocations` table, update the default category catalog in `src/config/constants.ts` with canonical slugs and pillar metadata, preserve existing expense category text, and optionally link expenses to a default catalog slug for reliable future grouping.
+Add persistent budget allocations for four fixed pillars — necessary expenses, investments, savings, and leisure — and extend the existing budget summary so monthly income, expenses, and categories roll up into pillar target comparisons. The implementation will add a user-owned `budget_pillar_allocations` table, update the default category catalog in `src/config/constants.ts` with canonical slugs and pillar metadata, preserve existing expense category text, and optionally link expenses to a default catalog slug for reliable future grouping.
 
 All client-visible reads and mutations remain behind Next.js Route Handlers in `src/app/api/budget/*`; Server Components continue to fetch initial data through `src/lib/api/budget.ts`, while Formik forms and interactive Client Components use the configured Axios client.
 
@@ -28,7 +28,7 @@ All client-visible reads and mutations remain behind Next.js Route Handlers in `
 
 **Constraints**: User-facing copy in Spanish; client HTTP through Axios only; forms through Formik and shared Yup schemas; all mutations authenticated through API routes; every user-owned table has `user_id`, RLS, and user-scoped queries; independent server queries use `Promise.all`; no Server Actions
 
-**Scale/Scope**: Personal finance workflow for authenticated users; scope covers monthly four-pillar allocations, fixed global default category catalog, category-to-pillar rollups, target-vs-actual summary values, and preservation of legacy or outside-catalog expense categories
+**Scale/Scope**: Personal finance workflow for authenticated users; scope covers persistent four-pillar allocations applied to monthly summaries, fixed global default category catalog, category-to-pillar rollups, target-vs-actual summary values, and preservation of legacy or outside-catalog expense categories
 
 ## Constitution Check
 
@@ -40,7 +40,7 @@ All client-visible reads and mutations remain behind Next.js Route Handlers in `
 
 **III. Client HTTP And Forms Are Standardized**: PASS. Allocation editing and expense category selection will be Client Components using Formik and shared Yup schemas from `src/lib/validations/budget.schemas.ts`; no raw client `fetch` or Server Actions are introduced.
 
-**IV. User Data Ownership And Security Are Mandatory**: PASS. `budget_pillar_allocations` will include `user_id`, unique `(user_id, month)`, and RLS. API routes derive ownership from `supabase.auth.getUser()` and ignore client-supplied owners.
+**IV. User Data Ownership And Security Are Mandatory**: PASS. `budget_pillar_allocations` will include `user_id`, unique `user_id`, and RLS. API routes derive ownership from `supabase.auth.getUser()` and ignore client-supplied owners.
 
 **V. Performance, Localization, And Clean Boundaries**: PASS. Pillar/category catalog constants belong in `src/config/constants.ts`; rollup logic belongs in `src/lib/api/budget.ts` or `src/lib/utils`; response types belong in `src/types/budget.types.ts`; all user-facing strings remain Spanish while code identifiers remain English.
 

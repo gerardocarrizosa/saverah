@@ -20,7 +20,6 @@ const percentageSchema = Yup.number()
   .max(100, 'El porcentaje no puede ser mayor a 100');
 
 export const pillarAllocationSchema = Yup.object({
-  month: monthSchema,
   necessary_percentage: percentageSchema,
   investments_percentage: percentageSchema,
   savings_percentage: percentageSchema,
@@ -104,6 +103,18 @@ export const budgetLimitSchema = Yup.object({
     .positive('Debe ser un número positivo'),
 });
 
+export const expenseCategoryMigrationSchema = Yup.object({
+  mappings: Yup.array()
+    .of(
+      Yup.object({
+        expense_id: requiredCategoryIdSchema,
+        category_id: requiredCategoryIdSchema,
+      }),
+    )
+    .min(1, 'Selecciona al menos una categoría para migrar')
+    .required('Selecciona al menos una categoría para migrar'),
+});
+
 export type CreateIncomeInput = Yup.InferType<typeof createIncomeSchema>;
 
 export type CreateExpenseInput = Yup.InferType<typeof createExpenseSchema>;
@@ -115,3 +126,5 @@ export type UpdateIncomeInput = Yup.InferType<typeof updateIncomeSchema>;
 export type BudgetLimitInput = Yup.InferType<typeof budgetLimitSchema>;
 
 export type PillarAllocationInput = Yup.InferType<typeof pillarAllocationSchema>;
+
+export type ExpenseCategoryMigrationInput = Yup.InferType<typeof expenseCategoryMigrationSchema>;

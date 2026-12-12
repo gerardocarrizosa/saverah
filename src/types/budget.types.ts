@@ -26,10 +26,35 @@ export type BudgetCategoriesResponse = {
   categories: BudgetCategory[];
 };
 
-export type MonthlyPillarAllocation = {
+export type ExpenseCategoryMigrationItem = {
+  id: string;
+  description: string;
+  amount: number;
+  spent_at: string;
+  legacy_category: string;
+  notes: string | null;
+  installment_group_id: string | null;
+  suggested_category_id: string | null;
+};
+
+export type ExpenseCategoryMigrationPreview = {
+  expenses: ExpenseCategoryMigrationItem[];
+  categories: BudgetCategory[];
+};
+
+export type ExpenseCategoryMigrationMapping = {
+  expense_id: string;
+  category_id: string;
+};
+
+export type ExpenseCategoryMigrationResult = {
+  updated_count: number;
+  mappings_applied: number;
+};
+
+export type PillarAllocation = {
   id: string;
   user_id?: string;
-  month: string;
   necessary_percentage: number;
   investments_percentage: number;
   savings_percentage: number;
@@ -39,7 +64,6 @@ export type MonthlyPillarAllocation = {
 };
 
 export type PillarAllocationInput = {
-  month: string;
   necessary_percentage: number;
   investments_percentage: number;
   savings_percentage: number;
@@ -146,7 +170,7 @@ export type BudgetSummary = {
   total_income: number;
   total_expenses: number;
   balance: number;
-  allocation: MonthlyPillarAllocation | null;
+  allocation: PillarAllocation | null;
   pillars: PillarSummary[];
   categories: CategorySummary[];
 };

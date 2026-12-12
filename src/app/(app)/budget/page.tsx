@@ -8,8 +8,8 @@ import {
 } from "@/lib/api/budget";
 import { redirect } from "next/navigation";
 import { BudgetHero } from "@/components/budget/BudgetHero";
-import { AllocationForm } from "@/components/budget/AllocationForm";
 import { CategoryGrid } from "@/components/budget/CategoryGrid";
+import { PillarAllocationSettingsButton } from "@/components/budget/PillarAllocationSettingsButton";
 import { PillarSummary } from "@/components/budget/PillarSummary";
 import { QuickLogPanel } from "@/components/budget/QuickLogPanel";
 import {
@@ -91,10 +91,11 @@ export default async function BudgetPage({ searchParams }: BudgetPageProps) {
       {!hasTransactions ? (
         /* Empty State */
         <div className="space-y-8">
-          <AllocationForm
-            month={monthContext}
-            initialAllocation={summary.allocation}
-          />
+          <div className="flex justify-end">
+            <PillarAllocationSettingsButton
+              initialAllocation={summary.allocation}
+            />
+          </div>
           <div className="bg-base-200 rounded-2xl p-12 text-center">
             <div className="flex justify-center mb-6">
               <div className="p-6 rounded-3xl bg-gradient-to-br from-success/10 via-primary/10 to-error/10">
@@ -164,17 +165,16 @@ export default async function BudgetPage({ searchParams }: BudgetPageProps) {
                 <ChevronRight className="h-3.5 w-3.5" />
               </Link>
             </div>
+            <PillarAllocationSettingsButton
+              initialAllocation={summary.allocation}
+            />
           </nav>
 
           {/* Quick Actions & Categories */}
           <section className="grid grid-cols-1 gap-8">
-            <AllocationForm
-              month={monthContext}
-              initialAllocation={summary.allocation}
-            />
-            <PillarSummary pillars={summary.pillars} />
             <QuickLogPanel />
-            <CategoryGrid categories={summary.categories} />
+            {/* <CategoryGrid categories={summary.categories} /> */}
+            <PillarSummary pillars={summary.pillars} />
           </section>
 
           {/* Recent Transactions: Editorial Style */}

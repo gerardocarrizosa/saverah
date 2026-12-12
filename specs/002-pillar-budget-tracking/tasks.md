@@ -49,20 +49,20 @@ description: "Task list for Pillar Budget Tracking implementation"
 
 ---
 
-## Phase 3: User Story 1 - Save monthly pillar percentages (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - Save persistent pillar percentages (Priority: P1) 🎯 MVP
 
-**Goal**: Authenticated users can create, update, view, and return to month-specific percentages for the four fixed pillars: gastos necesarios, inversiones, ahorros, and ocio.
+**Goal**: Authenticated users can create, update, view, and return to persistent percentages for the four fixed pillars: gastos necesarios, inversiones, ahorros, and ocio.
 
-**Independent Test**: Set valid percentages for `/budget?month=2026-12`, leave and return to the budget area, confirm the same percentages are displayed, confirm invalid totals are rejected in Spanish, and confirm another month has independent values.
+**Independent Test**: Set valid percentages from `/budget?month=2026-12`, leave and return to the budget area, confirm the same percentages are displayed, confirm invalid totals are rejected in Spanish, and confirm another month reuses the same allocation.
 
 ### Implementation for User Story 1
 
 - [X] T013 [US1] Implement `getPillarAllocation` and `upsertPillarAllocation` server data functions in `src/lib/api/budget.ts`
-- [X] T014 [US1] Implement authenticated `GET /api/budget/pillar-allocations` with month validation in `src/app/api/budget/pillar-allocations/route.ts`
+- [X] T014 [US1] Implement authenticated `GET /api/budget/pillar-allocations` in `src/app/api/budget/pillar-allocations/route.ts`
 - [X] T015 [US1] Implement authenticated `PUT /api/budget/pillar-allocations` with shared Yup allocation validation and upsert behavior in `src/app/api/budget/pillar-allocations/route.ts`
 - [X] T016 [P] [US1] Build the Formik four-pillar allocation editor with Spanish labels and validation feedback in `src/components/budget/AllocationForm.tsx`
 - [X] T017 [US1] Add Axios methods for fetching and saving pillar allocations in `src/hooks/useBudget.ts`
-- [X] T018 [US1] Render the monthly allocation editor with SSR-provided selected month context in `src/app/(app)/budget/page.tsx`
+- [X] T018 [US1] Render the persistent allocation editor with SSR-provided summary data in `src/app/(app)/budget/page.tsx`
 - [ ] T019 [US1] Validate quickstart scenarios 1, 2, and 3 against `specs/002-pillar-budget-tracking/quickstart.md`
 
 **Checkpoint**: User Story 1 is independently functional and is the MVP scope.
@@ -196,12 +196,12 @@ Task: "Update the edit expense form to show outside-catalog state and allow recl
 2. Complete Phase 2: Foundational prerequisites.
 3. Complete Phase 3: User Story 1.
 4. Stop and validate quickstart scenarios 1, 2, and 3.
-5. Demo monthly allocation creation/update before continuing to rollups and catalog expansion.
+5. Demo persistent allocation creation/update before continuing to rollups and catalog expansion.
 
 ### Incremental Delivery
 
 1. Deliver Setup + Foundation so migrations, types, validation, and helpers are ready.
-2. Deliver US1 so users can save month-specific pillar percentages.
+2. Deliver US1 so users can save persistent pillar percentages.
 3. Deliver US2 so the budget page compares pillar targets against monthly spending.
 4. Deliver US3 so category selection and historical category preservation become complete.
 5. Run Polish tasks and full quickstart validation before release.

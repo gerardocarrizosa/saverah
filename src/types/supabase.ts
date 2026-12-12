@@ -113,13 +113,65 @@ export type Database = {
         }
         Relationships: []
       }
+      budget_pillar_allocation_history: {
+        Row: {
+          allocation_id: string
+          changed_at: string
+          id: string
+          new_investments_percentage: number
+          new_leisure_percentage: number
+          new_necessary_percentage: number
+          new_savings_percentage: number
+          previous_investments_percentage: number
+          previous_leisure_percentage: number
+          previous_necessary_percentage: number
+          previous_savings_percentage: number
+          user_id: string
+        }
+        Insert: {
+          allocation_id: string
+          changed_at?: string
+          id?: string
+          new_investments_percentage: number
+          new_leisure_percentage: number
+          new_necessary_percentage: number
+          new_savings_percentage: number
+          previous_investments_percentage: number
+          previous_leisure_percentage: number
+          previous_necessary_percentage: number
+          previous_savings_percentage: number
+          user_id: string
+        }
+        Update: {
+          allocation_id?: string
+          changed_at?: string
+          id?: string
+          new_investments_percentage?: number
+          new_leisure_percentage?: number
+          new_necessary_percentage?: number
+          new_savings_percentage?: number
+          previous_investments_percentage?: number
+          previous_leisure_percentage?: number
+          previous_necessary_percentage?: number
+          previous_savings_percentage?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budget_pillar_allocation_history_allocation_id_fkey"
+            columns: ["allocation_id"]
+            isOneToOne: false
+            referencedRelation: "budget_pillar_allocations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       budget_pillar_allocations: {
         Row: {
           created_at: string
           id: string
           investments_percentage: number
           leisure_percentage: number
-          month: string
           necessary_percentage: number
           savings_percentage: number
           updated_at: string
@@ -130,7 +182,6 @@ export type Database = {
           id?: string
           investments_percentage: number
           leisure_percentage: number
-          month: string
           necessary_percentage: number
           savings_percentage: number
           updated_at?: string
@@ -141,7 +192,6 @@ export type Database = {
           id?: string
           investments_percentage?: number
           leisure_percentage?: number
-          month?: string
           necessary_percentage?: number
           savings_percentage?: number
           updated_at?: string
