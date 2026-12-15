@@ -62,7 +62,7 @@ export function ActivityFeed({ income, expenses }: ActivityFeedProps) {
         </h2>
         {hasTransactions && (
           <Link
-            href="/budget/expenses"
+            href="/expenses"
             className="text-primary font-[family-name:var(--font-body)] text-xs font-bold uppercase tracking-widest hover:underline decoration-2 underline-offset-4 transition-all"
           >
             Ver todos
@@ -93,7 +93,7 @@ export function ActivityFeed({ income, expenses }: ActivityFeedProps) {
               Registrar ingreso
             </Link>
             <Link
-              href="/budget/expenses/new"
+              href="/expenses/new"
               className="inline-flex items-center gap-2 px-6 py-3 bg-accent/10 text-accent rounded-full text-sm font-bold hover:bg-accent/20 transition-colors"
             >
               <TrendingDown className="w-4 h-4" />

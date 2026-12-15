@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import { useId, useState } from 'react';
-import { Settings2, X } from 'lucide-react';
-import { AllocationForm } from '@/components/budget/AllocationForm';
-import type { PillarAllocation } from '@/types/budget.types';
+import { useId, useState } from "react";
+import { Settings2, X } from "lucide-react";
+import { AllocationForm } from "@/components/budget/AllocationForm";
+import type { PillarAllocation } from "@/types/budget.types";
 
 type PillarAllocationSettingsButtonProps = {
   initialAllocation: PillarAllocation | null;
@@ -20,7 +20,7 @@ export function PillarAllocationSettingsButton({
     <>
       <button
         type="button"
-        className="inline-flex items-center justify-center gap-2 rounded-full bg-base-300 px-4 py-2 text-xs font-bold text-base-content/70 transition-colors hover:text-base-content"
+        className="btn btn-sm rounded-full border-0 bg-base-300 text-base-content/70 hover:bg-base-300 hover:text-base-content"
         onClick={() => setIsOpen(true)}
       >
         <Settings2 className="h-3.5 w-3.5" />
@@ -48,8 +48,8 @@ export function PillarAllocationSettingsButton({
                 </h2>
                 <p className="mt-2 text-sm text-base-content/60">
                   {allocation
-                    ? 'Ajusta tu asignación mensual cuando quieras cambiar tus objetivos.'
-                    : 'Define una asignación opcional para comparar tus pilares cada mes.'}
+                    ? "Ajusta tu asignación mensual cuando quieras cambiar tus objetivos."
+                    : "Define una asignación opcional para comparar tus pilares cada mes."}
                 </p>
               </div>
               <button

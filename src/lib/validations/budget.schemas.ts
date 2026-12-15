@@ -45,6 +45,7 @@ export const pillarAllocationSchema = Yup.object({
 );
 
 export const createIncomeSchema = Yup.object({
+  income_source_id: categoryIdSchema.nullable().optional(),
   source: Yup.string()
     .required('La fuente es requerida')
     .max(100, 'Máximo 100 caracteres'),
@@ -55,6 +56,25 @@ export const createIncomeSchema = Yup.object({
     .required('El monto es requerido')
     .positive('Debe ser un número positivo'),
   received_at: Yup.date().required('La fecha es requerida'),
+  notes: Yup.string().optional().max(500),
+});
+
+export const incomeSourceFrequencySchema = Yup.string()
+  .oneOf(['weekly', 'fortnightly', 'twice_monthly', 'monthly', 'custom'])
+  .required('La frecuencia es requerida');
+
+export const createIncomeSourceSchema = Yup.object({
+  source: Yup.string()
+    .required('La fuente es requerida')
+    .max(100, 'Máximo 100 caracteres'),
+  type: Yup.string()
+    .oneOf(['steady', 'variable', 'other'])
+    .required('El tipo es requerido'),
+  amount: Yup.number()
+    .required('El monto es requerido')
+    .positive('Debe ser un número positivo'),
+  frequency: incomeSourceFrequencySchema,
+  is_active: Yup.boolean().optional().default(true),
   notes: Yup.string().optional().max(500),
 });
 
@@ -96,6 +116,8 @@ export const updateExpenseSchema = createExpenseSchema.partial().shape({
 
 export const updateIncomeSchema = createIncomeSchema.partial();
 
+export const updateIncomeSourceSchema = createIncomeSourceSchema.partial();
+
 export const budgetLimitSchema = Yup.object({
   category: Yup.string().required('La categoría es requerida'),
   monthly_limit: Yup.number()
@@ -117,11 +139,15 @@ export const expenseCategoryMigrationSchema = Yup.object({
 
 export type CreateIncomeInput = Yup.InferType<typeof createIncomeSchema>;
 
+export type CreateIncomeSourceInput = Yup.InferType<typeof createIncomeSourceSchema>;
+
 export type CreateExpenseInput = Yup.InferType<typeof createExpenseSchema>;
 
 export type UpdateExpenseInput = Yup.InferType<typeof updateExpenseSchema>;
 
 export type UpdateIncomeInput = Yup.InferType<typeof updateIncomeSchema>;
+
+export type UpdateIncomeSourceInput = Yup.InferType<typeof updateIncomeSourceSchema>;
 
 export type BudgetLimitInput = Yup.InferType<typeof budgetLimitSchema>;
 

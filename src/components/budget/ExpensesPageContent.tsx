@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ExpenseList } from "@/components/budget/ExpenseList";
+import { MonthNavigation } from "@/components/ui/MonthNavigation";
 import type { Expense } from "@/types/budget.types";
 import { formatCurrency } from "@/lib/utils/currency";
 import {
@@ -10,8 +11,6 @@ import {
   ArrowUpRight,
   ArrowLeft,
   ArrowDownRight,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 
 interface ExpenseInsights {
@@ -39,29 +38,14 @@ export function ExpensesPageContent({
     : [totalStr, "00"];
   const [year, monthNumber] = selectedMonth.split("-").map(Number);
   const monthDate = new Date(Date.UTC(year, monthNumber - 1, 1));
-  const previousMonthDate = new Date(Date.UTC(year, monthNumber - 2, 1));
-  const nextMonthDate = new Date(Date.UTC(year, monthNumber, 1));
-  const today = new Date();
-  const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
   const monthLabel = new Intl.DateTimeFormat("es-MX", {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
   }).format(monthDate);
-  const toMonthParam = (date: Date) =>
-    `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 
   return (
     <div className="space-y-10">
-      {/* Back Navigation */}
-      <Link
-        href={`/budget?month=${selectedMonth}`}
-        className="inline-flex items-center gap-2 text-sm text-base-content/60 hover:text-base-content transition-colors -my-1"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Volver a presupuesto
-      </Link>
-
       {/* Header + CTA */}
       <div className="flex items-start justify-between gap-4 mb-4!">
         <section className="space-y-2">
@@ -77,7 +61,7 @@ export function ExpensesPageContent({
         </section>
 
         <Link
-          href="/budget/expenses/new"
+          href="/expenses/new"
           className="shrink-0 inline-flex items-center gap-2 px-6 py-3 bg-accent/10 text-accent rounded-full text-sm font-bold hover:bg-accent/20 transition-colors"
         >
           <Plus className="w-5 h-5" />
@@ -86,30 +70,12 @@ export function ExpensesPageContent({
         </Link>
       </div>
 
-      <nav className="my-4! flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid grid-cols-3 gap-2 sm:flex">
-          <Link
-            href={`/budget/expenses?month=${toMonthParam(previousMonthDate)}`}
-            className="inline-flex items-center justify-center gap-1 rounded-full bg-base-300 px-3 py-2 text-xs font-bold text-base-content/60 transition-colors hover:text-base-content"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-            Anterior
-          </Link>
-          <Link
-            href={`/budget/expenses?month=${currentMonth}`}
-            className="inline-flex items-center justify-center rounded-full bg-accent/10 px-3 py-2 text-xs font-bold text-accent transition-colors hover:bg-accent/20"
-          >
-            Actual
-          </Link>
-          <Link
-            href={`/budget/expenses?month=${toMonthParam(nextMonthDate)}`}
-            className="inline-flex items-center justify-center gap-1 rounded-full bg-base-300 px-3 py-2 text-xs font-bold text-base-content/60 transition-colors hover:text-base-content"
-          >
-            Siguiente
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </nav>
+      <MonthNavigation
+        selectedMonth={selectedMonth}
+        basePath="/expenses"
+        variant="accent"
+        className="my-4!"
+      />
 
       {/* Stats Grid */}
       <section className="grid grid-cols-1 md:grid-cols-12 gap-6">

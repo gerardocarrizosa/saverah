@@ -46,7 +46,7 @@ export function EditExpenseForm({ expense }: EditExpenseFormProps) {
   return (
     <div className="space-y-10 max-w-2xl mx-auto">
       <Link
-        href="/budget/expenses"
+        href="/expenses"
         className="inline-flex items-center gap-2 text-sm text-base-content/60 hover:text-base-content transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
@@ -105,7 +105,7 @@ export function EditExpenseForm({ expense }: EditExpenseFormProps) {
               spent_at: values.spent_at,
               notes: values.notes || undefined,
             });
-            router.push('/budget/expenses');
+            router.push('/expenses');
           } catch (err: unknown) {
             setError(
               err instanceof Error
@@ -248,7 +248,7 @@ export function EditExpenseForm({ expense }: EditExpenseFormProps) {
 
             <div className="flex gap-3 pt-4">
               <Link
-                href="/budget/expenses"
+                href="/expenses"
                 className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 bg-base-300 text-base-content rounded-full text-sm font-bold hover:bg-base-300/80 transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />

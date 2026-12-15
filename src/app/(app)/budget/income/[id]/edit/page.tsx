@@ -1,7 +1,7 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { redirect, notFound } from 'next/navigation';
 import { EditIncomeForm } from '@/components/budget/EditIncomeForm';
-import { getIncomeById } from '@/lib/api/budget';
+import { getIncomeById, getIncomeSources } from '@/lib/api/budget';
 
 interface EditIncomePageProps {
   params: Promise<{
@@ -21,7 +21,10 @@ export default async function EditIncomePage({ params }: EditIncomePageProps) {
     redirect('/login');
   }
 
-  const income = await getIncomeById(user.id, id);
+  const [income, incomeSources] = await Promise.all([
+    getIncomeById(user.id, id),
+    getIncomeSources(user.id),
+  ]);
 
   if (!income) {
     notFound();
@@ -29,7 +32,7 @@ export default async function EditIncomePage({ params }: EditIncomePageProps) {
 
   return (
     <main className="space-y-10">
-      <EditIncomeForm income={income} />
+      <EditIncomeForm income={income} incomeSources={incomeSources} />
     </main>
   );
 }

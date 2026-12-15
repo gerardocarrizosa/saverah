@@ -8,8 +8,8 @@ Add the existing **Anterior / Actual / Siguiente** month navigation pattern to `
 
 - `src/app/(app)/budget/page.tsx` already reads the optional `month` search parameter, validates it through `getMonthRange`, and fetches the summary, income, and expenses for that month.
 - `getBudgetSummary`, `getIncome`, and `getExpenses` already accept a month, so no API or database changes are needed.
-- `/budget/income` and `/budget/expenses` already provide month navigation and accept the same `month` parameter.
-- The budget hero currently links to `/budget/income` and `/budget/expenses` without preserving the selected month.
+- `/budget/income` and `/expenses` provide month navigation and accept the same `month` parameter.
+- The budget hero links to `/budget/income` and `/expenses` while preserving the selected month.
 - The income and expenses pages currently link back to `/budget` without preserving the selected month.
 
 ## Implementation
@@ -34,7 +34,7 @@ Update `src/components/budget/BudgetHero.tsx`:
 - Add a `selectedMonth: string` prop.
 - Pass `monthContext` as `selectedMonth` from `src/app/(app)/budget/page.tsx`.
 - Change the income card destination to `/budget/income?month=<selectedMonth>`.
-- Change the expenses card destination to `/budget/expenses?month=<selectedMonth>`.
+- Change the expenses card destination to `/expenses?month=<selectedMonth>`.
 
 This ensures that viewing a past or future summary and clicking either total opens the transactions for that same month.
 

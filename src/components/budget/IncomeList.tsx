@@ -1,12 +1,13 @@
 import Link from "next/link";
-import type { Income } from "@/types/budget.types";
-import { Calendar, Wallet } from "lucide-react";
+import type { Income, IncomeSource } from "@/types/budget.types";
+import { Calendar, Link2, Wallet } from "lucide-react";
 import { formatDate } from "@/lib/utils/dates";
 import { formatCurrency } from "@/lib/utils/currency";
 import { DeleteIncomeButton } from "@/components/budget/DeleteIncomeButton";
 
 interface IncomeListProps {
   income: Income[];
+  incomeSources?: IncomeSource[];
 }
 
 function getTypeColor(type: string): string {
@@ -29,7 +30,11 @@ function getTypeLabel(type: string): string {
   return typeMap[type] || type;
 }
 
-export function IncomeList({ income }: IncomeListProps) {
+export function IncomeList({ income, incomeSources = [] }: IncomeListProps) {
+  const sourceNames = new Map(
+    incomeSources.map((source) => [source.id, source.source] as const),
+  );
+
   if (income.length === 0) {
     return (
       <div className="bg-base-200 rounded-2xl p-12 text-center">
@@ -85,6 +90,12 @@ export function IncomeList({ income }: IncomeListProps) {
                     <Calendar className="w-3 h-3" />
                     {formatDate(item.received_at, { includeYear: false })}
                   </span>
+                  {item.income_source_id && (
+                    <span className="font-(family-name:--font-body) text-[10px] text-success uppercase tracking-wider flex items-center gap-1">
+                      <Link2 className="w-3 h-3" />
+                      {sourceNames.get(item.income_source_id) ?? "Fuente planificada"}
+                    </span>
+                  )}
                   {item.notes && (
                     <span className="font-(family-name:--font-body) text-[10px] text-base-content/40 uppercase tracking-wider truncate max-w-50">
                       {item.notes}

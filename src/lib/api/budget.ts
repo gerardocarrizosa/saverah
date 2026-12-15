@@ -11,12 +11,15 @@ import type {
   ExpenseCategoryMigrationResult,
   PillarAllocation,
   BudgetCategory,
+  IncomeSource,
 } from "@/types/budget.types";
 import type {
   CreateIncomeInput,
+  CreateIncomeSourceInput,
   CreateExpenseInput,
   UpdateExpenseInput,
   UpdateIncomeInput,
+  UpdateIncomeSourceInput,
   PillarAllocationInput,
 } from "../validations/budget.schemas";
 import { generateInstallmentExpenseDrafts } from "@/lib/utils/installments";
@@ -68,6 +71,26 @@ type LegacyExpenseCategoryRow = {
   category: string | null;
   notes: string | null;
   installment_group_id: string | null;
+};
+
+type IncomeAmountRow = {
+  amount: number | string;
+  income_source_id: string | null;
+};
+
+type IncomeSourceRow = Omit<IncomeSource, "amount"> & {
+  amount: number | string;
+};
+
+type IncomeRow = Omit<Income, "amount"> & {
+  amount: number | string;
+};
+
+type ExpectedIncomeCalculation = {
+  plannedIncome: number;
+  extraIncome: number;
+  expectedIncome: number;
+  pendingIncome: number;
 };
 
 const LEGACY_CATEGORY_ALIAS_TO_SLUG: Record<string, string> = {
@@ -135,6 +158,46 @@ function mapExpenseRow(row: ExpenseRow): Expense {
   };
 }
 
+function calculateExpectedIncome({
+  incomeSources,
+  receivedIncomeRows,
+}: {
+  incomeSources: IncomeSource[];
+  receivedIncomeRows: IncomeAmountRow[];
+}): ExpectedIncomeCalculation {
+  const receivedIncome = receivedIncomeRows.reduce(
+    (sum, income) => sum + Number(income.amount),
+    0,
+  );
+
+  const activeIncomeSources = incomeSources.filter((source) => source.is_active);
+  const plannedIncome = activeIncomeSources.reduce(
+    (sum, source) =>
+      source.type === "steady" ? sum + Number(source.amount) : sum,
+    0,
+  );
+  const plannedExtraIncome = activeIncomeSources.reduce(
+    (sum, source) =>
+      source.type !== "steady" ? sum + Number(source.amount) : sum,
+    0,
+  );
+  const unplannedExtraIncome = receivedIncomeRows.reduce(
+    (sum, income) =>
+      income.income_source_id ? sum : sum + Number(income.amount),
+    0,
+  );
+  const extraIncome = plannedExtraIncome + unplannedExtraIncome;
+  const expectedIncome = plannedIncome + extraIncome;
+  const pendingIncome = Math.max(expectedIncome - receivedIncome, 0);
+
+  return {
+    plannedIncome,
+    extraIncome,
+    expectedIncome,
+    pendingIncome,
+  };
+}
+
 export function isMonthFormatError(error: unknown): boolean {
   return error instanceof Error && error.message === MONTH_FORMAT_ERROR;
 }
@@ -155,7 +218,7 @@ export async function getIncome(
     .order("received_at", { ascending: false });
 
   if (error) throw error;
-  return data || [];
+  return ((data || []) as IncomeRow[]).map(mapIncome);
 }
 
 export async function getIncomeById(
@@ -172,7 +235,132 @@ export async function getIncomeById(
     .maybeSingle();
 
   if (error) throw error;
-  return data || null;
+  return data ? mapIncome(data as IncomeRow) : null;
+}
+
+function mapIncomeSource(row: IncomeSourceRow): IncomeSource {
+  return {
+    ...row,
+    amount: Number(row.amount),
+  };
+}
+
+function mapIncome(row: IncomeRow): Income {
+  return {
+    ...row,
+    amount: Number(row.amount),
+    income_source_id: row.income_source_id ?? null,
+  };
+}
+
+export async function getIncomeSources(userId: string): Promise<IncomeSource[]> {
+  const supabase = await createSupabaseServerClient();
+
+  const { data, error } = await supabase
+    .from("income_sources")
+    .select("*")
+    .eq("user_id", userId)
+    .order("is_active", { ascending: false })
+    .order("source", { ascending: true });
+
+  if (error) throw error;
+  return ((data || []) as IncomeSourceRow[]).map(mapIncomeSource);
+}
+
+export async function getIncomeSourceById(
+  userId: string,
+  id: string,
+): Promise<IncomeSource | null> {
+  const supabase = await createSupabaseServerClient();
+
+  const { data, error } = await supabase
+    .from("income_sources")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? mapIncomeSource(data as IncomeSourceRow) : null;
+}
+
+export async function createIncomeSource(
+  userId: string,
+  input: CreateIncomeSourceInput,
+): Promise<IncomeSource> {
+  const supabase = await createSupabaseServerClient();
+
+  const { data, error } = await supabase
+    .from("income_sources")
+    .insert({
+      user_id: userId,
+      source: input.source,
+      type: input.type,
+      amount: input.amount,
+      frequency: input.frequency,
+      is_active: input.is_active ?? true,
+      notes: input.notes || null,
+    })
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  if (!data) throw new Error("Failed to create income source");
+  return mapIncomeSource(data as IncomeSourceRow);
+}
+
+export async function updateIncomeSource(
+  userId: string,
+  id: string,
+  input: UpdateIncomeSourceInput,
+): Promise<IncomeSource> {
+  const supabase = await createSupabaseServerClient();
+  const updateData: Record<string, unknown> = { ...input };
+
+  if (Object.prototype.hasOwnProperty.call(input, "notes")) {
+    updateData.notes = input.notes || null;
+  }
+
+  const { data, error } = await supabase
+    .from("income_sources")
+    .update(updateData)
+    .eq("user_id", userId)
+    .eq("id", id)
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  if (!data) throw new Error("Income source not found");
+  return mapIncomeSource(data as IncomeSourceRow);
+}
+
+export async function deleteIncomeSource(userId: string, id: string): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("income_sources")
+    .delete()
+    .eq("user_id", userId)
+    .eq("id", id);
+
+  if (error) throw error;
+}
+
+async function assertIncomeSourceBelongsToUser(
+  userId: string,
+  incomeSourceId: string | null | undefined,
+): Promise<void> {
+  if (!incomeSourceId) return;
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("income_sources")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("id", incomeSourceId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("Selecciona una fuente de ingreso válida");
 }
 
 export async function createIncome(
@@ -180,11 +368,14 @@ export async function createIncome(
   input: CreateIncomeInput,
 ): Promise<Income> {
   const supabase = await createSupabaseServerClient();
+  await assertIncomeSourceBelongsToUser(userId, input.income_source_id);
+
   const { data, error } = await supabase
     .from("income")
     .insert({
       ...input,
       user_id: userId,
+      income_source_id: input.income_source_id ?? null,
       received_at: input.received_at.toISOString(),
     })
     .select()
@@ -192,7 +383,7 @@ export async function createIncome(
 
   if (error) throw error;
   if (!data) throw new Error("Failed to create income");
-  return data;
+  return mapIncome(data as IncomeRow);
 }
 
 export async function updateIncome(
@@ -202,6 +393,12 @@ export async function updateIncome(
 ): Promise<Income> {
   const supabase = await createSupabaseServerClient();
   const updateData: Record<string, unknown> = { ...input };
+
+  if (Object.prototype.hasOwnProperty.call(input, "income_source_id")) {
+    await assertIncomeSourceBelongsToUser(userId, input.income_source_id);
+    updateData.income_source_id = input.income_source_id ?? null;
+  }
+
   if (input.received_at) {
     updateData.received_at = input.received_at.toISOString();
   }
@@ -216,7 +413,7 @@ export async function updateIncome(
 
   if (error) throw error;
   if (!data) throw new Error("Income not found");
-  return data;
+  return mapIncome(data as IncomeRow);
 }
 
 export async function deleteIncome(userId: string, id: string): Promise<void> {
@@ -767,13 +964,18 @@ export async function getBudgetSummary(
   const supabase = await createSupabaseServerClient();
   const { start, end, month: selectedMonth } = getMonthRange(month);
 
-  const [income, expenses, limits, allocation] = await Promise.all([
+  const [income, incomeSources, expenses, limits, allocation] = await Promise.all([
     supabase
       .from("income")
-      .select("amount")
+      .select("amount, income_source_id")
       .eq("user_id", userId)
       .gte("received_at", start)
       .lte("received_at", end),
+    supabase
+      .from("income_sources")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("is_active", true),
     supabase
       .from("expenses")
       .select(
@@ -793,12 +995,14 @@ export async function getBudgetSummary(
   ]);
 
   if (income.error) throw income.error;
+  if (incomeSources.error) throw incomeSources.error;
   if (expenses.error) throw expenses.error;
   if (limits.error) throw limits.error;
   if (allocation.error) throw allocation.error;
 
-  const totalIncome = (income.data || []).reduce(
-    (sum: number, i: { amount: number }) => sum + Number(i.amount),
+  const receivedIncomeRows = (income.data || []) as IncomeAmountRow[];
+  const totalIncome = receivedIncomeRows.reduce(
+    (sum: number, i) => sum + Number(i.amount),
     0,
   );
   const totalExpenses = (expenses.data || []).reduce(
@@ -806,6 +1010,18 @@ export async function getBudgetSummary(
     0,
   );
   const balance = totalIncome - totalExpenses;
+  const expectedIncomeCalculation = calculateExpectedIncome({
+    incomeSources: ((incomeSources.data || []) as IncomeSourceRow[]).map(
+      mapIncomeSource,
+    ),
+    receivedIncomeRows,
+  });
+  const plannedIncome = expectedIncomeCalculation.plannedIncome;
+  const extraIncome = expectedIncomeCalculation.extraIncome;
+  const expectedIncome = expectedIncomeCalculation.expectedIncome;
+  const pendingIncome = expectedIncomeCalculation.pendingIncome;
+  const availableNow = balance;
+  const projectedBalance = expectedIncome - totalExpenses;
   const savedAllocation = allocation.data as PillarAllocation | null;
   const { categories, pillars } = buildCategoryAndPillarSummaries({
     expenses: (
@@ -834,14 +1050,30 @@ export async function getBudgetSummary(
       monthly_limit: Number(limit.monthly_limit),
     })),
     allocation: savedAllocation,
-    totalIncome,
+    totalIncome: plannedIncome,
   });
 
   return {
     month: selectedMonth,
     total_income: totalIncome,
+    planned_income: plannedIncome,
+    extra_income: extraIncome,
+    expected_income: expectedIncome,
+    received_income: totalIncome,
+    pending_income: pendingIncome,
     total_expenses: totalExpenses,
     balance,
+    available_now: availableNow,
+    projected_balance: projectedBalance,
+    income_planning: {
+      planned_income: plannedIncome,
+      extra_income: extraIncome,
+      expected_income: expectedIncome,
+      received_income: totalIncome,
+      pending_income: pendingIncome,
+      available_now: availableNow,
+      projected_balance: projectedBalance,
+    },
     allocation: savedAllocation,
     pillars,
     categories,

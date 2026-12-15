@@ -54,7 +54,7 @@ export function RecentActivity({ initialData = [] }: RecentActivityProps) {
             <Plus className="w-4 h-4" />
             Agregar ingreso
           </Link>
-          <Link href="/budget/expenses" className="btn btn-sm btn-error">
+          <Link href="/expenses/new" className="btn btn-sm btn-error">
             <Plus className="w-4 h-4" />
             Agregar gasto
           </Link>
@@ -113,7 +113,7 @@ export function RecentActivity({ initialData = [] }: RecentActivityProps) {
             <Plus className="w-4 h-4" />
             Ingreso
           </Link>
-          <Link href="/budget/expenses" className="btn btn-error rounded-lg">
+          <Link href="/expenses/new" className="btn btn-error rounded-lg">
             <Plus className="w-4 h-4" />
             Gasto
           </Link>

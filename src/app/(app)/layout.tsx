@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { LayoutDashboard, Bell, Wallet } from "lucide-react";
-import UserMenu from "@/components/UserMenu";
 import { MobileNav } from "@/components/MobileNav";
+import { DesktopNav } from "@/components/DesktopNav";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -18,31 +17,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Desktop Menu */}
-        <div className="hidden md:flex items-center gap-6">
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-2 text-sm text-base-content/70 hover:text-base-content transition-colors"
-          >
-            <LayoutDashboard className="w-4 h-4" />
-            Panel
-          </Link>
-          <Link
-            href="/reminders"
-            className="flex items-center gap-2 text-sm text-base-content/70 hover:text-base-content transition-colors"
-          >
-            <Bell className="w-4 h-4" />
-            Recordatorios
-          </Link>
-          <Link
-            href="/budget"
-            className="flex items-center gap-2 text-sm text-base-content/70 hover:text-base-content transition-colors"
-          >
-            <Wallet className="w-4 h-4" />
-            Presupuesto
-          </Link>
-          <div className="w-px h-5 bg-base-300" />
-          <UserMenu />
-        </div>
+        <DesktopNav />
       </header>
 
       <main className="pt-18 pb-24 px-4 sm:px-6 max-w-7xl mx-auto w-full lg:pb-8">

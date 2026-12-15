@@ -73,12 +73,43 @@ export type PillarAllocationInput = {
 export type Income = {
   id: string;
   user_id: string;
+  income_source_id: string | null;
   source: string;
   type: 'steady' | 'variable' | 'other';
   amount: number;
   received_at: string;
   notes?: string | null;
   created_at: string;
+};
+
+export type IncomeSourceFrequency =
+  | 'weekly'
+  | 'fortnightly'
+  | 'twice_monthly'
+  | 'monthly'
+  | 'custom';
+
+export type IncomeSource = {
+  id: string;
+  user_id: string;
+  source: string;
+  type: 'steady' | 'variable' | 'other';
+  amount: number;
+  frequency: IncomeSourceFrequency;
+  is_active: boolean;
+  notes?: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type IncomePlanningSummary = {
+  planned_income: number;
+  extra_income: number;
+  expected_income: number;
+  received_income: number;
+  pending_income: number;
+  available_now: number;
+  projected_balance: number;
 };
 
 export type Expense = {
@@ -168,8 +199,16 @@ export type PillarSummary = {
 export type BudgetSummary = {
   month: string;
   total_income: number;
+  planned_income: number;
+  extra_income: number;
+  expected_income: number;
+  received_income: number;
+  pending_income: number;
   total_expenses: number;
   balance: number;
+  available_now: number;
+  projected_balance: number;
+  income_planning: IncomePlanningSummary;
   allocation: PillarAllocation | null;
   pillars: PillarSummary[];
   categories: CategorySummary[];

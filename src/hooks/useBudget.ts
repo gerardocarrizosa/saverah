@@ -7,6 +7,7 @@ import type {
   Expense,
   BudgetSummary,
   BudgetLimit,
+  IncomeSource,
   CreateExpensePayload,
   CreateExpenseResponse,
   DeleteExpenseScope,
@@ -15,8 +16,9 @@ import type {
   PillarAllocationInput,
 } from '@/types/budget.types';
 
-export function useBudget(initialData?: { income?: Income[]; expenses?: Expense[]; summary?: BudgetSummary }) {
+export function useBudget(initialData?: { income?: Income[]; expenses?: Expense[]; summary?: BudgetSummary; incomeSources?: IncomeSource[] }) {
   const [income, setIncome] = useState<Income[]>(initialData?.income || []);
+  const [incomeSources, setIncomeSources] = useState<IncomeSource[]>(initialData?.incomeSources || []);
   const [expenses, setExpenses] = useState<Expense[]>(initialData?.expenses || []);
   const [summary, setSummary] = useState<BudgetSummary | null>(initialData?.summary || null);
   const [loading, setLoading] = useState(!initialData?.income?.length);
@@ -27,12 +29,14 @@ export function useBudget(initialData?: { income?: Income[]; expenses?: Expense[
     setError(null);
     try {
       const config = month ? { params: { month } } : undefined;
-      const [incomeRes, expensesRes, summaryRes] = await Promise.all([
+      const [incomeRes, incomeSourcesRes, expensesRes, summaryRes] = await Promise.all([
         api.get<{ data: Income[] }>('/budget/income', config),
+        api.get<{ data: IncomeSource[] }>('/budget/income/sources'),
         api.get<{ data: Expense[] }>('/budget/expenses', config),
         api.get<{ data: BudgetSummary }>('/budget/summary', config),
       ]);
       setIncome(incomeRes.data.data);
+      setIncomeSources(incomeSourcesRes.data.data);
       setExpenses(expensesRes.data.data);
       setSummary(summaryRes.data.data);
     } catch (err: unknown) {
@@ -51,6 +55,25 @@ export function useBudget(initialData?: { income?: Income[]; expenses?: Expense[
     const res = await api.post<{ data: Income }>('/budget/income', data);
     setIncome((prev) => [res.data.data, ...prev]);
     return res.data.data;
+  };
+
+  const addIncomeSource = async (
+    data: Omit<IncomeSource, 'id' | 'user_id' | 'created_at' | 'updated_at'>,
+  ) => {
+    const res = await api.post<{ data: IncomeSource }>('/budget/income/sources', data);
+    setIncomeSources((prev) => [res.data.data, ...prev]);
+    return res.data.data;
+  };
+
+  const updateIncomeSource = async (id: string, data: Partial<IncomeSource>) => {
+    const res = await api.patch<{ data: IncomeSource }>(`/budget/income/sources/${id}`, data);
+    setIncomeSources((prev) => prev.map((source) => (source.id === id ? res.data.data : source)));
+    return res.data.data;
+  };
+
+  const deleteIncomeSource = async (id: string) => {
+    await api.delete(`/budget/income/sources/${id}`);
+    setIncomeSources((prev) => prev.filter((source) => source.id !== id));
   };
 
   const addExpense = async (data: CreateExpensePayload) => {
@@ -121,17 +144,21 @@ export function useBudget(initialData?: { income?: Income[]; expenses?: Expense[
 
   return {
     income,
+    incomeSources,
     expenses,
     summary,
     loading,
     error,
     refresh,
     addIncome,
+    addIncomeSource,
     addExpense,
     updateExpense,
     deleteExpense,
     updateIncome,
+    updateIncomeSource,
     deleteIncome,
+    deleteIncomeSource,
     setBudgetLimit,
     getPillarAllocation,
     savePillarAllocation,
