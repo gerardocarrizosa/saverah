@@ -1,27 +1,55 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { TrendingUp, Eye, EyeOff } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CalendarDays, TrendingDown, TrendingUp } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/currency";
-import Link from "next/link";
 
 interface BudgetHeroProps {
-  totalIncome: number;
-  totalExpenses: number;
+  expectedIncome: number;
+  receivedIncome: number;
+  pendingIncome: number;
   balance: number;
-  incomeCount: number;
-  expenseCount: number;
-  monthLabel: string;
+  availableNow: number;
   selectedMonth: string;
 }
 
+function getMonthRunway(selectedMonth: string) {
+  const [year, monthNumber] = selectedMonth.split("-").map(Number);
+  const totalDays = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const today = new Date();
+  const currentMonth = `${today.getFullYear()}-${String(
+    today.getMonth() + 1,
+  ).padStart(2, "0")}`;
+
+  let elapsedDays = today.getDate();
+  let stateLabel = "Mes en curso";
+
+  if (selectedMonth < currentMonth) {
+    elapsedDays = totalDays;
+    stateLabel = "Mes cerrado";
+  }
+
+  if (selectedMonth > currentMonth) {
+    elapsedDays = 0;
+    stateLabel = "Mes por iniciar";
+  }
+
+  const progress = totalDays > 0 ? (elapsedDays / totalDays) * 100 : 0;
+
+  return {
+    elapsedDays,
+    totalDays,
+    stateLabel,
+    progress: Math.min(100, Math.max(0, progress)),
+  };
+}
+
 export function BudgetHero({
-  totalIncome,
-  totalExpenses,
   balance,
-  incomeCount,
-  expenseCount,
-  monthLabel,
+  availableNow,
+  expectedIncome,
+  receivedIncome,
+  pendingIncome,
   selectedMonth,
 }: BudgetHeroProps) {
   const [isVisible, setIsVisible] = useState(true);
@@ -42,102 +70,128 @@ export function BudgetHero({
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
-  const toggleVisibility = () => {
-    const next = !isVisible;
-    setIsVisible(next);
-    localStorage.setItem("dashboardStatsVisible", String(next));
-    window.dispatchEvent(
-      new StorageEvent("storage", {
-        key: "dashboardStatsVisible",
-        newValue: String(next),
-      }),
-    );
-  };
-
   const formatMoney = (amount: number) => {
     if (!isVisible) return "****";
     return formatCurrency(amount, 0);
   };
 
+  const runway = getMonthRunway(selectedMonth);
+  const incomeProgress =
+    expectedIncome > 0
+      ? Math.min(100, (receivedIncome / expectedIncome) * 100)
+      : 0;
   const balanceStr = formatMoney(balance);
   const [balanceWhole, balanceCents] = balanceStr.includes(".")
     ? balanceStr.split(".")
     : [balanceStr, "00"];
+  const isPositiveBalance = balance >= 0;
 
   return (
-    <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-end">
-      {/* Left: Main Balance */}
-      <div className="md:col-span-7">
-        <div className="flex items-center gap-3 mb-4">
-          <p className="text-primary uppercase tracking-[0.2em] text-xs font-semibold">
-            Rendimiento mensual
-          </p>
-          <span className="rounded-full bg-base-200 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-base-content/50 text-center">
-            {monthLabel}
-          </span>
-          <button
-            onClick={toggleVisibility}
-            className="text-base-content/40 hover:text-base-content transition-colors p-1 rounded-full"
-            aria-label={isVisible ? "Ocultar montos" : "Mostrar montos"}
-          >
-            {isVisible ? (
-              <EyeOff className="w-4 h-4" />
-            ) : (
-              <Eye className="w-4 h-4" />
-            )}
-          </button>
-        </div>
-        <h1 className="font-(family-name:--font-headline) font-bold text-5xl md:text-7xl tracking-tighter text-base-content leading-none mb-6">
-          {balanceWhole}
-          <span className="text-base-content/40">.{balanceCents}</span>
-        </h1>
-        <div className="flex gap-4 items-center">
-          <span className="px-3 py-1 bg-secondary/10 text-secondary rounded-full font-(family-name:--font-body) text-xs font-medium flex items-center gap-1">
-            <TrendingUp className="w-3.5 h-3.5" />
-            {balance >= 0 ? "Superávit" : "Déficit"} este mes
-          </span>
-          <span className="text-xs text-base-content/50">
-            {incomeCount + expenseCount}{" "}
-            {incomeCount + expenseCount === 1 ? "transacción" : "transacciones"}
-          </span>
-        </div>
-      </div>
-
-      {/* Right: Income & Spent Cards */}
-      <div className="md:col-span-5 grid grid-cols-2 gap-4">
-        <Link
-          href={`/budget/income?month=${selectedMonth}`}
-          className="bg-base-200 p-6 rounded-xl space-y-2"
-        >
-          <div className="flex items-center gap-2 mb-1">
-            <div className="flex flex-1 justify-between items-center">
-              <p className="font-(family-name:--font-body) text-base-content/60 text-xs font-medium uppercase tracking-wider">
-                Ingresos
+    <section className="overflow-hidden">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] lg:items-stretch">
+        <div className="flex flex-col gap-5">
+          <div className="space-y-5">
+            <div>
+              <p className="mb-2 text-sm text-base-content/50">
+                Saldo proyectado
               </p>
-              <p className="text-sm text-base-content/40">{incomeCount}</p>
+              <h1 className="font-(family-name:--font-headline) text-5xl font-bold leading-none tracking-tighter text-base-content sm:text-6xl lg:text-7xl">
+                {balanceWhole}
+                <span className="text-base-content/35">.{balanceCents}</span>
+              </h1>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium ${
+                  isPositiveBalance
+                    ? "bg-secondary/10 text-secondary"
+                    : "bg-error/10 text-error"
+                }`}
+              >
+                {isPositiveBalance ? (
+                  <TrendingUp className="h-3.5 w-3.5" />
+                ) : (
+                  <TrendingDown className="h-3.5 w-3.5" />
+                )}
+                {isPositiveBalance
+                  ? "Superávit proyectado"
+                  : "Déficit proyectado"}
+              </span>
+              <span className="rounded-full bg-base-300 px-3 py-1 text-xs text-base-content/55">
+                Disponible ahora: {formatMoney(availableNow)}
+              </span>
             </div>
           </div>
-          <p className="font-(family-name:--font-headline) text-2xl font-bold text-secondary">
-            {formatMoney(totalIncome)}
-          </p>
-        </Link>
+        </div>
 
-        <Link
-          href={`/budget/expenses?month=${selectedMonth}`}
-          className="bg-base-200 p-6 rounded-xl space-y-2"
-        >
-          <div className="flex items-center gap-2 mb-1">
-            <div className="flex flex-1 justify-between">
-              <p className="font-(family-name:--font-body) text-base-content/60 text-xs font-medium uppercase tracking-wider">
-                Gastos
+        <div className="rounded-3xl bg-base-300 p-5 sm:p-6">
+          <div className="mb-6 flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-base-content/40">
+                Avance del mes
               </p>
-              <p className="text-sm text-base-content/40">{expenseCount}</p>
+              <h2 className="mt-1 font-(family-name:--font-headline) text-2xl font-bold tracking-tight">
+                {runway.elapsedDays === 0
+                  ? "Listo para planear"
+                  : `Día ${runway.elapsedDays} de ${runway.totalDays}`}
+              </h2>
             </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">
+              <CalendarDays className="h-3.5 w-3.5" />
+              {runway.stateLabel}
+            </span>
           </div>
-          <p className="font-(family-name:--font-headline) text-2xl font-bold text-accent">
-            {formatMoney(totalExpenses)}
-          </p>
-        </Link>
+
+          <div className="space-y-6">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-bold uppercase tracking-widest text-base-content/40">
+                  Ingreso recibido
+                </p>
+                <p className="text-xs font-bold text-success">
+                  {Math.round(incomeProgress)}%
+                </p>
+              </div>
+              <div className="h-3 overflow-hidden rounded-full bg-base-100">
+                <div
+                  className="h-full rounded-full bg-success transition-all"
+                  style={{ width: `${incomeProgress}%` }}
+                />
+              </div>
+              <p className="text-sm text-base-content/65">
+                Has registrado{" "}
+                <span className="font-bold text-base-content">
+                  {formatMoney(receivedIncome)}
+                </span>{" "}
+                de{" "}
+                <span className="font-bold text-base-content">
+                  {formatMoney(expectedIncome)}
+                </span>{" "}
+                esperados.
+              </p>
+            </div>
+
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl bg-base-200 p-4">
+                <dt className="text-xs uppercase tracking-widest text-base-content/40">
+                  Pendiente
+                </dt>
+                <dd className="mt-1 font-(family-name:--font-headline) text-2xl font-bold text-warning tabular-nums">
+                  {formatMoney(pendingIncome)}
+                </dd>
+              </div>
+              <div className="rounded-2xl bg-base-200 p-4">
+                <dt className="text-xs uppercase tracking-widest text-base-content/40">
+                  Disponible
+                </dt>
+                <dd className="mt-1 font-(family-name:--font-headline) text-2xl font-bold text-secondary tabular-nums">
+                  {formatMoney(availableNow)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
       </div>
     </section>
   );

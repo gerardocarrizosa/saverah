@@ -28,6 +28,7 @@ interface IncomeFormProps {
 }
 
 interface IncomeFormValues {
+  income_source_id: string | null;
   source: string;
   type: 'steady' | 'variable' | 'other';
   amount: number;
@@ -36,6 +37,7 @@ interface IncomeFormValues {
 }
 
 const initialValues: IncomeFormValues = {
+  income_source_id: null,
   source: '',
   type: 'steady',
   amount: 0,
@@ -51,6 +53,7 @@ export function IncomeForm({ onSuccess, onCancel, editIncome }: IncomeFormProps)
 
   const formInitialValues = isEditing
     ? {
+        income_source_id: editIncome.income_source_id,
         source: editIncome.source,
         type: editIncome.type,
         amount: editIncome.amount,
@@ -69,6 +72,7 @@ export function IncomeForm({ onSuccess, onCancel, editIncome }: IncomeFormProps)
         try {
           if (isEditing && editIncome) {
             await updateIncome(editIncome.id, {
+              income_source_id: values.income_source_id,
               source: values.source,
               type: values.type,
               amount: values.amount,
@@ -77,6 +81,7 @@ export function IncomeForm({ onSuccess, onCancel, editIncome }: IncomeFormProps)
             });
           } else {
             await addIncome({
+              income_source_id: values.income_source_id,
               source: values.source,
               type: values.type,
               amount: values.amount,

@@ -37,7 +37,7 @@ export function ExpenseList({ expenses }: ExpenseListProps) {
           categoría.
         </p>
         <Link
-          href="/budget/expenses/new"
+          href="/expenses/new"
           className="inline-flex items-center gap-2 px-6 py-3 bg-accent/10 text-accent rounded-full text-sm font-bold hover:bg-accent/20 transition-colors"
         >
           <Receipt className="w-5 h-5" />
@@ -169,7 +169,7 @@ export function ExpenseList({ expenses }: ExpenseListProps) {
                 className="group flex items-center justify-between p-4 hover:bg-base-300 transition-colors border-b border-base-content/5 last:border-b-0"
               >
                 <Link
-                  href={`/budget/expenses/${expense.id}/edit`}
+                  href={`/expenses/${expense.id}/edit`}
                   className="flex items-center gap-5 flex-1 min-w-0"
                 >
                   <div className="min-w-0">

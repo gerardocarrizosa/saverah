@@ -1,6 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   getIncome,
+  getIncomeSources,
   getMonthRange,
   isMonthFormatError,
 } from "@/lib/api/budget";
@@ -49,13 +50,20 @@ export default async function IncomePage({ searchParams }: IncomePageProps) {
 
   // Direct DB call for SSR - no HTTP round-trip
   let income: Income[];
+  let incomeSources: Awaited<ReturnType<typeof getIncomeSources>>;
   try {
     monthContext = getMonthRange(selectedMonth).month;
-    income = await getIncome(user.id, selectedMonth);
+    [income, incomeSources] = await Promise.all([
+      getIncome(user.id, selectedMonth),
+      getIncomeSources(user.id),
+    ]);
   } catch (error) {
     if (!isMonthFormatError(error)) throw error;
     monthContext = getMonthRange().month;
-    income = await getIncome(user.id);
+    [income, incomeSources] = await Promise.all([
+      getIncome(user.id),
+      getIncomeSources(user.id),
+    ]);
   }
 
   // Calculate insights server-side
@@ -65,6 +73,7 @@ export default async function IncomePage({ searchParams }: IncomePageProps) {
     <main>
       <IncomePageContent
         income={income}
+        incomeSources={incomeSources}
         insights={insights}
         selectedMonth={monthContext}
       />

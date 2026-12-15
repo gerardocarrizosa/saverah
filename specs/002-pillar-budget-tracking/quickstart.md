@@ -64,7 +64,7 @@ Expected outcome:
 
 ## Scenario 4: Verify the category catalog selector
 
-1. Go to the new expense page, such as `/budget/expenses/new`.
+1. Go to the new expense page, such as `/expenses/new`.
 2. Open the category selector.
 3. Inspect category groups and labels.
 4. Optionally call `GET /api/budget/categories` in the browser or API client.
@@ -118,8 +118,8 @@ Expected outcome:
 ## Scenario 7: Migrate legacy expenses without category IDs
 
 1. Use existing data or seed an expense with legacy `category` text and `category_id` set to `null`.
-2. Go to `/budget/expenses/category-migration`.
-3. Optionally filter by month using `/budget/expenses/category-migration?month=2026-12`.
+2. Go to `/expenses/category-migration`.
+3. Optionally filter by month using `/expenses/category-migration?month=2026-12`.
 4. Review the legacy category text and any suggested category.
 5. Select a catalog category and save with `Guardar gastos seleccionados`.
 

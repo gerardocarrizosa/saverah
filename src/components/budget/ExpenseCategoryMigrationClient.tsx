@@ -161,16 +161,16 @@ export function ExpenseCategoryMigrationClient({
 
   const applyMonthFilter = () => {
     if (monthFilter) {
-      router.push(`/budget/expenses/category-migration?month=${monthFilter}`);
+      router.push(`/expenses/category-migration?month=${monthFilter}`);
       return;
     }
 
-    router.push('/budget/expenses/category-migration');
+    router.push('/expenses/category-migration');
   };
 
   const showAllMonths = () => {
     setMonthFilter('');
-    router.push('/budget/expenses/category-migration');
+    router.push('/expenses/category-migration');
   };
 
   const updateSelection = (expenseId: string, categoryId: string) => {

@@ -1,70 +1,75 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowDownToLine, ListChecks } from "lucide-react";
 
-export function QuickLogPanel() {
+interface QuickLogPanelProps {
+  selectedMonth: string;
+}
+
+const getActions = (selectedMonth: string) =>
+  [
+    {
+      href: "/budget/income/new",
+      label: "Registrar ingreso",
+      description:
+        "Agrega dinero que ya recibiste y actualiza el progreso del mes.",
+      cta: "Registrar",
+      icon: ArrowDownToLine,
+      className: "text-secondary",
+    },
+    {
+      href: `/budget/income?month=${selectedMonth}`,
+      label: "Ver ingresos",
+      description: "Revisa los ingresos registrados durante este mes.",
+      cta: "Revisar",
+      icon: ListChecks,
+      className: "text-primary",
+    },
+  ] as const;
+
+export function QuickLogPanel({ selectedMonth }: QuickLogPanelProps) {
+  const actions = getActions(selectedMonth);
+
   return (
-    <div className="space-y-6">
-      <h2 className="font-(family-name:--font-headline) text-2xl font-bold tracking-tight px-2">
-        Acciones rápidas
-      </h2>
-      <div className="grid grid-cols-2 gap-4">
-        {/* Add Income */}
-        <Link
-          href="/budget/income/new"
-          className="group flex flex-col bg-base-200 p-6 rounded-xl hover:bg-base-300 transition-colors"
-        >
-          <div className="flex flex-col flex-1">
-            <h3 className="font-semibold text-base-content mb-1">
-              Registrar ingreso
-            </h3>
-            <p className="text-xs text-base-content/50 mb-4">
-              Salario, freelance, inversiones...
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-secondary text-sm font-medium group-hover:gap-3 transition-all">
-            <span>Agregar</span>
-            <ArrowRight className="w-4 h-4" />
-          </div>
-        </Link>
-
-        {/* Add Expense */}
-        <Link
-          href="/budget/expenses/new"
-          className="group flex flex-col bg-base-200 p-6 rounded-xl hover:bg-base-300 transition-colors"
-        >
-          <div className="flex flex-col flex-1">
-            <h3 className="font-semibold text-base-content mb-1">
-              Registrar gasto
-            </h3>
-            <p className="text-xs text-base-content/50 mb-4">
-              Compras, servicios, suscripciones...
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-accent text-sm font-medium group-hover:gap-3 transition-all">
-            <span>Agregar</span>
-            <ArrowRight className="w-4 h-4" />
-          </div>
-        </Link>
-
-        {/* View Details */}
-        {/* <Link
-          href="/budget/expenses"
-          className="group flex bg-base-200/50 p-6 rounded-xl hover:bg-base-200 transition-colors border border-base-300/50"
-        >
-          <div className="flex flex-col flex-1">
-            <h3 className="font-semibold text-base-content mb-1">
-              Ver detalles
-            </h3>
-            <p className="text-xs text-base-content/50 mb-4">
-              Revisa todos tus movimientos
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-primary text-sm font-medium group-hover:gap-3 transition-all">
-            <span>Explorar</span>
-            <ArrowRight className="w-4 h-4" />
-          </div>
-        </Link> */}
+    <section className="space-y-4" aria-labelledby="budget-actions-title">
+      <div className="flex flex-col gap-2 px-1 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-base-content/40">
+            Acciones rápidas
+          </p>
+          <h2
+            id="budget-actions-title"
+            className="font-(family-name:--font-headline) text-xl font-bold tracking-tight"
+          >
+            Mantén el mes actualizado
+          </h2>
+        </div>
       </div>
-    </div>
+
+      <div className="flex gap-4">
+        {actions.map((action) => {
+          const Icon = action.icon;
+
+          return (
+            <Link
+              key={action.href}
+              href={action.href}
+              className="group flex flex-1 items-center justify-between gap-3 rounded-2xl bg-base-200 px-4 py-3 transition-colors hover:bg-base-300"
+            >
+              <div className="flex items-center gap-3">
+                <Icon className={`h-6 w-6 ${action.className}`} />
+                <div>
+                  <h3 className="font-(family-name:--font-headline) text-base font-bold tracking-tight text-base-content">
+                    {action.label}
+                  </h3>
+                  <p className="mt-0.5 line-clamp-1 text-xs text-base-content/55">
+                    {action.description}
+                  </p>
+                </div>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
   );
 }

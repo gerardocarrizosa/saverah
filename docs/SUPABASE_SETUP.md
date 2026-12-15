@@ -191,7 +191,7 @@ Once the database is set up:
 1. ✅ Create a user account via `/signup`
 2. ✅ Add your first reminder at `/reminders/new`
 3. ✅ Add income at `/budget/income`
-4. ✅ Add expenses at `/budget/expenses`
+4. ✅ Add expenses at `/expenses`
 5. ✅ View your dashboard at `/dashboard`
 
 ## Need to Reset?

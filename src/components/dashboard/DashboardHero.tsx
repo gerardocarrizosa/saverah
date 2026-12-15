@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { VisibilityToggle } from '@/components/ui/VisibilityToggle';
 import { formatCurrency } from '@/lib/utils/currency';
 
 interface DashboardHeroProps {
@@ -27,18 +27,6 @@ export function DashboardHero({ balance }: DashboardHeroProps) {
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
-  const toggleVisibility = () => {
-    const next = !isVisible;
-    setIsVisible(next);
-    localStorage.setItem('dashboardStatsVisible', String(next));
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: 'dashboardStatsVisible',
-        newValue: String(next),
-      }),
-    );
-  };
-
   const formatMoney = (amount: number) => {
     if (!isVisible) return '****';
     return formatCurrency(amount, 0);
@@ -55,17 +43,7 @@ export function DashboardHero({ balance }: DashboardHeroProps) {
         <p className="font-[family-name:var(--font-body)] text-base-content/60 text-[0.6875rem] uppercase tracking-[0.2em] font-medium">
           Balance total
         </p>
-        <button
-          onClick={toggleVisibility}
-          className="text-base-content/40 hover:text-base-content transition-colors p-1 rounded-full"
-          aria-label={isVisible ? 'Ocultar montos' : 'Mostrar montos'}
-        >
-          {isVisible ? (
-            <EyeOff className="w-4 h-4" />
-          ) : (
-            <Eye className="w-4 h-4" />
-          )}
-        </button>
+        <VisibilityToggle className="text-base-content/40 hover:text-base-content transition-colors p-1 rounded-full" />
       </div>
 
       <h1 className="font-[family-name:var(--font-headline)] text-[3.5rem] font-extrabold leading-none tracking-tight text-base-content">

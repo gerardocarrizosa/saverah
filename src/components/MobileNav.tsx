@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Bell, Wallet, User } from "lucide-react";
+import { LayoutDashboard, Bell, Wallet, ReceiptText, User } from "lucide-react";
 
 const navItems = [
   { href: "/dashboard", label: "Panel", icon: LayoutDashboard },
   { href: "/reminders", label: "Recordatorios", icon: Bell },
   { href: "/budget", label: "Presupuesto", icon: Wallet },
+  { href: "/expenses", label: "Gastos", icon: ReceiptText },
   { href: "/profile", label: "Perfil", icon: User },
 ];
 

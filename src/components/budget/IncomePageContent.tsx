@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { IncomeList } from "@/components/budget/IncomeList";
-import type { Income } from "@/types/budget.types";
+import { MonthNavigation } from "@/components/ui/MonthNavigation";
+import type { Income, IncomeSource } from "@/types/budget.types";
 import { formatCurrency } from "@/lib/utils/currency";
 import {
   TrendingUp,
@@ -8,8 +9,7 @@ import {
   ArrowLeft,
   Briefcase,
   LineChart,
-  ChevronLeft,
-  ChevronRight,
+  Settings,
 } from "lucide-react";
 
 interface IncomeInsights {
@@ -21,12 +21,14 @@ interface IncomeInsights {
 
 interface IncomePageContentProps {
   income: Income[];
+  incomeSources: IncomeSource[];
   insights: IncomeInsights;
   selectedMonth: string;
 }
 
 export function IncomePageContent({
   income,
+  incomeSources,
   insights,
   selectedMonth,
 }: IncomePageContentProps) {
@@ -36,17 +38,11 @@ export function IncomePageContent({
     : [totalStr, "00"];
   const [year, monthNumber] = selectedMonth.split("-").map(Number);
   const monthDate = new Date(Date.UTC(year, monthNumber - 1, 1));
-  const previousMonthDate = new Date(Date.UTC(year, monthNumber - 2, 1));
-  const nextMonthDate = new Date(Date.UTC(year, monthNumber, 1));
-  const today = new Date();
-  const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
   const monthLabel = new Intl.DateTimeFormat("es-MX", {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
   }).format(monthDate);
-  const toMonthParam = (date: Date) =>
-    `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 
   return (
     <div className="space-y-10">
@@ -83,30 +79,20 @@ export function IncomePageContent({
         </Link>
       </div>
 
-      <nav className="my-4! flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid grid-cols-3 gap-2 sm:flex">
-          <Link
-            href={`/budget/income?month=${toMonthParam(previousMonthDate)}`}
-            className="inline-flex items-center justify-center gap-1 rounded-full bg-base-300 px-3 py-2 text-xs font-bold text-base-content/60 transition-colors hover:text-base-content"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-            Anterior
-          </Link>
-          <Link
-            href={`/budget/income?month=${currentMonth}`}
-            className="inline-flex items-center justify-center rounded-full bg-success/10 px-3 py-2 text-xs font-bold text-success transition-colors hover:bg-success/20"
-          >
-            Actual
-          </Link>
-          <Link
-            href={`/budget/income?month=${toMonthParam(nextMonthDate)}`}
-            className="inline-flex items-center justify-center gap-1 rounded-full bg-base-300 px-3 py-2 text-xs font-bold text-base-content/60 transition-colors hover:text-base-content"
-          >
-            Siguiente
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </nav>
+      <div className="my-4! flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <MonthNavigation
+          selectedMonth={selectedMonth}
+          basePath="/budget/income"
+          variant="success"
+        />
+        <Link
+          href="/budget/configuration"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-base-300 px-4 py-2 text-sm font-bold text-base-content transition-colors hover:bg-base-300/80"
+        >
+          <Settings className="h-4 w-4" />
+          Configurar fuentes
+        </Link>
+      </div>
 
       {/* Stats Grid */}
       <section className="grid grid-cols-1 md:grid-cols-12 gap-6">
@@ -171,13 +157,20 @@ export function IncomePageContent({
 
       {/* Income List */}
       <section className="space-y-6">
-        <div className="flex justify-between items-end px-2">
-          <h2 className="font-(family-name:--font-headline) text-2xl font-bold tracking-tight">
-            Historial de ingresos
-          </h2>
+        <div className="flex flex-col gap-3 px-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-(family-name:--font-headline) text-2xl font-bold tracking-tight">
+              Historial de ingresos
+            </h2>
+            <p className="mt-1 text-sm text-base-content/60">
+              {incomeSources.length > 0
+                ? "Registros de dinero recibido durante el mes seleccionado."
+                : "Si necesitas fuentes planificadas, configúralas desde presupuesto."}
+            </p>
+          </div>
         </div>
 
-        <IncomeList income={income} />
+        <IncomeList income={income} incomeSources={incomeSources} />
       </section>
     </div>
   );

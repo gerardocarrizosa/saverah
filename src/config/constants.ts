@@ -107,6 +107,14 @@ export const INCOME_TYPES = [
   { value: 'other', label: 'Otro' },
 ] as const;
 
+export const INCOME_SOURCE_FREQUENCIES = [
+  { value: 'weekly', label: 'Semanal' },
+  { value: 'fortnightly', label: 'Quincenal' },
+  { value: 'twice_monthly', label: 'Dos veces al mes' },
+  { value: 'monthly', label: 'Mensual' },
+  { value: 'custom', label: 'Personalizado' },
+] as const;
+
 export const RECURRENCE_TYPES = [
   { value: 'monthly', label: 'Mensual' },
   { value: 'yearly', label: 'Anual' },

@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import { createIncomeSchema } from '@/lib/validations/budget.schemas';
 import { useBudget } from '@/hooks/useBudget';
 import { INCOME_TYPES, DEFAULT_CURRENCY } from '@/config/constants';
-import type { Income } from '@/types/budget.types';
+import type { Income, IncomeSource } from '@/types/budget.types';
 import {
   Briefcase,
   Calendar,
@@ -22,14 +22,16 @@ import {
 
 interface EditIncomeFormProps {
   income: Income;
+  incomeSources: IncomeSource[];
 }
 
-export function EditIncomeForm({ income }: EditIncomeFormProps) {
+export function EditIncomeForm({ income, incomeSources }: EditIncomeFormProps) {
   const router = useRouter();
   const { updateIncome } = useBudget();
   const [error, setError] = useState<string | null>(null);
 
   const initialValues = {
+    income_source_id: income.income_source_id ?? '',
     source: income.source,
     type: income.type,
     amount: income.amount,
@@ -66,6 +68,7 @@ export function EditIncomeForm({ income }: EditIncomeFormProps) {
           setError(null);
           try {
             await updateIncome(income.id, {
+              income_source_id: values.income_source_id || null,
               source: values.source,
               type: values.type,
               amount: values.amount,
@@ -84,12 +87,52 @@ export function EditIncomeForm({ income }: EditIncomeFormProps) {
           }
         }}
       >
-        {({ isSubmitting, values }) => (
+        {({ isSubmitting, values, setFieldValue }) => (
           <Form className="space-y-6">
             {error && (
               <div className="bg-error/10 text-error rounded-xl p-4 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span className="text-sm">{error}</span>
+              </div>
+            )}
+
+            {incomeSources.length > 0 && (
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-widest text-base-content/60 flex items-center gap-2">
+                  <Briefcase className="w-4 h-4" />
+                  Fuente planificada
+                </label>
+                <Field
+                  name="income_source_id"
+                  as="select"
+                  className="w-full bg-base-200 rounded-xl border-none px-4 py-3 text-sm text-base-content focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all appearance-none"
+                  disabled={isSubmitting}
+                  onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                    const selectedId = event.target.value;
+                    void setFieldValue('income_source_id', selectedId);
+
+                    const selectedSource = incomeSources.find(
+                      (source) => source.id === selectedId,
+                    );
+                    if (!selectedSource) return;
+
+                    void setFieldValue('source', selectedSource.source);
+                    void setFieldValue('type', selectedSource.type);
+                    void setFieldValue('amount', selectedSource.amount);
+                  }}
+                >
+                  <option value="">Sin fuente planificada</option>
+                  {incomeSources.map((source) => (
+                    <option key={source.id} value={source.id}>
+                      {source.source}
+                    </option>
+                  ))}
+                </Field>
+                <ErrorMessage
+                  name="income_source_id"
+                  component="div"
+                  className="text-error text-sm"
+                />
               </div>
             )}
 

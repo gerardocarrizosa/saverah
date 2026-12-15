@@ -68,7 +68,7 @@ export function WealthStream({ activities }: WealthStreamProps) {
           </p>
         </div>
         <Link
-          href="/budget/expenses"
+          href="/expenses"
           className="font-[family-name:var(--font-body)] text-[10px] uppercase tracking-widest text-primary border-b border-primary pb-1 hover:opacity-80 transition-opacity"
         >
           Ver historial completo

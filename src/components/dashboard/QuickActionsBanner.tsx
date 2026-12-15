@@ -16,7 +16,7 @@ export function QuickActionsBanner() {
 
       <div className="relative z-10 flex flex-col sm:flex-row gap-4">
         <Link
-          href="/budget/expenses/new"
+          href="/expenses/new"
           className="action-gradient text-primary-content font-[family-name:var(--font-headline)] text-sm px-8 py-4 rounded-full flex items-center justify-center gap-2 hover:scale-105 transition-transform shadow-xl"
         >
           <PlusCircle className="w-5 h-5" />
