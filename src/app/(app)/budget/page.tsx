@@ -72,7 +72,22 @@ export default async function BudgetPage({ searchParams }: BudgetPageProps) {
   if (!hasBudgetActivity) {
     return (
       <main className="space-y-8">
-        <BudgetPageHeader monthLabel={getMonthLabel(monthContext)} />
+        <header className="flex gap-2 justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+              Plan mensual
+            </p>
+            <span className="rounded-full bg-base-300 px-3 py-1 text-center text-[10px] font-bold uppercase tracking-widest text-base-content/50">
+              {getMonthLabel(monthContext)}
+            </span>
+          </div>
+          <div className="flex gap-3 sm:flex-row sm:items-center lg:items-end">
+            <VisibilityToggle />
+            <Link href="/budget/configuration" className="btn btn-circle">
+              <Settings className="h-4 w-4" />
+            </Link>
+          </div>
+        </header>
         <div className="bg-base-200 rounded-2xl p-12 text-center">
           <div className="flex justify-center mb-6">
             <div className="p-6 rounded-3xl bg-gradient-to-br from-success/10 via-primary/10 to-error/10">

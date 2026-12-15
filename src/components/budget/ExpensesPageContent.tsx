@@ -9,7 +9,6 @@ import {
   Plus,
   Wallet,
   ArrowUpRight,
-  ArrowLeft,
   ArrowDownRight,
 } from "lucide-react";
 
